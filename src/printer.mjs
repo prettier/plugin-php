@@ -3022,6 +3022,11 @@ function printNode(path, options, print) {
                 "conds"
               );
         const body = print("body");
+        // When the conditions break, `=>` lands one level deeper than the
+        // arm, so a breaking body must indent from that line, not the arm.
+        // The indent follows the conditions group only: a long body with
+        // short conditions keeps the arm-level indent.
+        const condsGroupId = Symbol("match-arm-conds");
         const maybeEmptyLineBetweenArms =
           !path.isFirst &&
           isPreviousLineEmpty(options.originalText, locStart(armNode))
@@ -3034,9 +3039,9 @@ function printNode(path, options, print) {
           maybeEmptyLineBetweenArms,
           ...maybeLeadingComment,
           group([
-            group([conds, indent(line)]),
+            group([conds, indent(line)], { id: condsGroupId }),
             "=> ",
-            body,
+            ifBreak(indent(body), body, { groupId: condsGroupId }),
             maybeTrailingComma,
             ...maybeTrailingComment,
           ]),
