@@ -2532,3 +2532,31 @@ printWidth: 80
 
 ================================================================================
 `;
+
+exports[`mixed-57.php 1`] = `
+====================================options=====================================
+parsers: ["php"]
+printWidth: 80
+                                                                                | printWidth
+=====================================input======================================
+<div>
+	<p> some html </p>
+	<div>
+		<p>some more html with an inline element <?= htmlspecialchars("test") ?> and another inline element <?= htmlspecialchars("test") ?> with even more <?= htmlspecialchars("test") ?></p>
+	</div>
+</div>
+
+=====================================output=====================================
+<div>
+	<p> some html </p>
+	<div>
+		<p>some more html with an inline element <?= htmlspecialchars(
+      "test",
+  ) ?> and another inline element <?= htmlspecialchars(
+      "test",
+  ) ?> with even more <?= htmlspecialchars("test") ?></p>
+	</div>
+</div>
+
+================================================================================
+`;
