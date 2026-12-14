@@ -100,6 +100,49 @@ describe("getComposerPhpVer", () => {
     expect(options.phpVersion).toBe(5.4);
   })
 
+  test.each(["composer", "auto"])(
+    "phpVersion=%s searches from the file when the working directory is elsewhere",
+    (phpVersion) => {
+      const project = path.join(tempDir, "project");
+      const editor = path.join(tempDir, "editor");
+      fs.mkdirSync(path.join(project, "src"), { recursive: true });
+      fs.mkdirSync(editor);
+      fs.writeFileSync(
+        path.join(project, "composer.json"),
+        JSON.stringify({ require: { php: "^7.4" } })
+      );
+      process.chdir(editor);
+
+      const options = {
+        phpVersion,
+        filepath: path.join(project, "src", "a.php"),
+      };
+      resolvePhpVersion(options);
+      expect(options.phpVersion).toBe(7.4);
+    }
+  );
+
+  test("prefers the nearest composer.json for a relative filepath", () => {
+    const project = path.join(tempDir, "project");
+    fs.mkdirSync(project);
+    fs.writeFileSync(
+      tempComposerPath,
+      JSON.stringify({ require: { php: "^8.4" } })
+    );
+    fs.writeFileSync(
+      path.join(project, "composer.json"),
+      JSON.stringify({ require: { php: "^7.4" } })
+    );
+    process.chdir(tempDir);
+
+    const options = {
+      phpVersion: "composer",
+      filepath: path.join("project", "a.php"),
+    };
+    resolvePhpVersion(options);
+    expect(options.phpVersion).toBe(7.4);
+  });
+
   test("returns null when composer.json has no PHP requirement", () => {
     const composerContent = JSON.stringify(
       {
