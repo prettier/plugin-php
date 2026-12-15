@@ -1039,9 +1039,7 @@ function printLines(path, options, print, childrenAttribute = "children") {
       const beforeInline =
         childNode.leadingComments && childNode.leadingComments.length
           ? [
-              isFirstNode && node.kind !== "namespace" && !isBlockNestedNode
-                ? "<?php"
-                : "",
+              isFirstNode && node.kind === "program" ? "<?php" : "",
               node.kind === "namespace" || !isBlockNestedNode ? hardline : "",
               printComments(childNode.leadingComments, options),
               hardline,

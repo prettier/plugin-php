@@ -1,0 +1,80 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`braced-if.php 1`] = `
+====================================options=====================================
+parsers: ["php"]
+printWidth: 80
+                                                                                | printWidth
+=====================================input======================================
+<?php
+const a = true;
+?><div></div>
+<?php if (2==2) {
+  // comment
+  ?><span></span><?php
+  return true;
+}
+
+=====================================output=====================================
+<?php
+const a = true; ?><div></div>
+<?php if (2 == 2) {
+    // comment
+    ?><span></span><?php return true;}
+
+================================================================================
+`;
+
+exports[`condition-comment.php 1`] = `
+====================================options=====================================
+parsers: ["php"]
+printWidth: 80
+                                                                                | printWidth
+=====================================input======================================
+<p>
+<?php
+    if ($article['shop']['id'] === 10) { // TestShop
+?>
+        <img alt="" src="test.png">
+<?php
+    }
+    $this->load();
+?>
+</p>
+
+=====================================output=====================================
+<p>
+<?php
+if ($article["shop"]["id"] === 10) {
+    // TestShop
+    ?>
+        <img alt="" src="test.png">
+<?php }
+$this->load();
+?>
+</p>
+
+================================================================================
+`;
+
+exports[`short-form-if.php 1`] = `
+====================================options=====================================
+parsers: ["php"]
+printWidth: 80
+                                                                                | printWidth
+=====================================input======================================
+<?php if (true): // example comment
+  ?>
+  <h1>Heading</h1>
+<?php endif; ?>
+
+=====================================output=====================================
+<?php if (true):
+    // example comment
+    ?>
+  <h1>Heading</h1>
+<?php endif; ?>
+
+================================================================================
+`;
+
