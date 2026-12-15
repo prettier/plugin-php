@@ -59,3 +59,7 @@ match ($a) {
 match($really_really_really_really_really_really_really_really_long_variable_name) {
 default => null
 };
+
+echo match ($operation) {
+      "short", "really very long option 2" => SomeClass::fairlyLongMethodNameThatRunsOn($variable, ["short", "short"]),
+};
