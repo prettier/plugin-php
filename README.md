@@ -190,13 +190,11 @@ Prettier for PHP supports the following options. We recommend that all users set
 
 ### \* `phpVersion` Configuration Notes :
 
-The default setting `auto`, attempts to auto-detect your supported php versions from a `composer.json` with in the
-current directory or any parent directory, the plugin will use a minimum supported php version from
-`{"require":{"php":"..."}}` to set the phpVersion. If not found or not able to be parsed, it will default to latest
-supported PHP version.
+Both `auto` and `composer` look for the nearest `composer.json` in the directory of the file being formatted
+or one of its parent directories. If no `filepath` is provided, the search starts in the current working directory.
 
-You set the `phpVersion` to `composer` and this will only use the `composer.json` file to determine the php
-version, prettier will crash if the PHP cannot be determined.
+The default setting `auto` reads the minimum PHP version from `{"require":{"php":"..."}}` and falls back
+to the latest supported PHP version if it cannot determine one. The `composer` setting reports an error in that case.
 
 You can also set the `phpVersion` to a specific version, such as `7.4`, `8.0`, `8.1`, `8.2`, `8.3` or `8.4`.
 

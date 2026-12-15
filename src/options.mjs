@@ -16,11 +16,14 @@ let getComposerError = "";
 
 /**
  * Detect the minimum PHP version from the composer.json file
+ * @param {string} [filepath] Path of the file being formatted
  * @return {number|null} The PHP version to use in the composer.json file, null when not found
  */
-function getComposerPhpVersion() {
+function getComposerPhpVersion(filepath) {
   // Try to find composer.json
-  const currentDir = process.cwd();
+  const currentDir = filepath
+    ? path.dirname(path.resolve(filepath))
+    : process.cwd();
   let composerPath = null;
 
   const directComposerPath = path.join(currentDir, "composer.json");
@@ -88,9 +91,9 @@ export function resolvePhpVersion(options) {
   }
   if (options.phpVersion === "auto") {
     options.phpVersion =
-      getComposerPhpVersion() ?? LATEST_SUPPORTED_PHP_VERSION;
+      getComposerPhpVersion(options.filepath) ?? LATEST_SUPPORTED_PHP_VERSION;
   } else if (options.phpVersion === "composer") {
-    const v = getComposerPhpVersion();
+    const v = getComposerPhpVersion(options.filepath);
     if (v === null) {
       throw new Error(
         `Could not determine PHP version from composer; ${getComposerError}`
