@@ -30,7 +30,7 @@
     "php-parser": "^3.7.0"
   },
   "devDependencies": {
-    "@babel/preset-env": "^7.29.7",
+    "@babel/preset-env": "^7.29.17",
     "@eslint/js": "^10.0.1",
     "@rollup/plugin-alias": "^6.0.0",
     "@rollup/plugin-babel": "^7.1.0",
@@ -47,10 +47,10 @@
     "eslint-plugin-import": "2.32.0",
     "eslint-plugin-prettier": "5.5.7",
     "eslint-plugin-prettier-doc": "2.0.0",
-    "globals": "^17.13.0",
+    "globals": "^17.15.0",
     "jest": "30.5.2",
     "jest-environment-jsdom": "30.5.2",
-    "jest-light-runner": "0.8.2",
+    "jest-light-runner": "0.8.3",
     "jest-snapshot-serializer-raw": "^2.0.0",
     "prettier": "^3.6.1",
     "rollup": "^4.64.10",
