@@ -1006,9 +1006,26 @@ function printLines(path, options, print, childrenAttribute = "children") {
         const end = isLastNode && !isInlineNode ? index + 1 : index;
         const prevInlineNode =
           path.siblings[isInlineNode ? prevLastInlineIndex : lastInlineIndex];
-        const alignment = prevInlineNode
-          ? getAlignment(prevInlineNode.raw)
-          : "";
+        // Align the group to the indentation of the source line where its
+        // first node starts. The previous inline node's last line is that
+        // indent only when the fragment starts a line; a single-line
+        // fragment (e.g. the text after a `?>` on the same line) measures
+        // the space after the `?>` instead, so groups on the same source
+        // line got different alignments and identical calls broke at
+        // different indents.
+        // https://github.com/prettier/plugin-php/issues/1668
+        let alignment = "";
+        if (prevInlineNode) {
+          if (prevInlineNode.raw.includes("\n")) {
+            alignment = getAlignment(prevInlineNode.raw);
+          } else {
+            const firstNodeStart = locStart(path.siblings[start]);
+            alignment =
+              firstNodeStart != null
+                ? getAlignment(options.originalText.slice(0, firstNodeStart))
+                : getAlignment(prevInlineNode.raw);
+          }
+        }
         const shouldBreak = end - start > 1;
         const before = shouldBreak
           ? (isBlockNestedNode && !prevInlineNode) ||
