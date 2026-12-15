@@ -1097,7 +1097,19 @@ function printLines(path, options, print, childrenAttribute = "children") {
 
     parts.push(wrappedParts);
 
-    const hasEndTag = /\?>\n?$/.test(options.originalText);
+    // When the file ends with an inline node, a trailing `?>` in the
+    // original text is part of that node's raw text (no PHP block was
+    // opened, e.g. a short open tag, or the close tag sits in trailing
+    // HTML). It is printed with the node, so appending another one here
+    // would duplicate it on every format.
+    // https://github.com/prettier/plugin-php/issues/1689
+    const lastChild = getLast(node.children);
+    const hasEndTag =
+      !(
+        lastChild &&
+        lastChild.kind === "inline" &&
+        /\?>\s*$/.test(lastChild.raw)
+      ) && /\?>\n?$/.test(options.originalText);
 
     if (hasEndTag) {
       const lastNode = getLast(node.children);
