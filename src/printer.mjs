@@ -1020,7 +1020,15 @@ function printLines(path, options, print, childrenAttribute = "children") {
           shouldBreak && childNode.kind !== "halt"
             ? isBlockNestedNode && isLastNode
               ? ""
-              : hardline
+              : // A group ending at the last child of a program-like node
+                // is the last thing printed there; a hardline after it
+                // only adds a blank line at the end of the file (or
+                // before a closing tag). The parent prints its own
+                // newline. Blocks keep the hardline: it is the newline
+                // before the closing brace.
+                isProgramLikeNode(node) && isLastNode && !isInlineNode
+                ? ""
+                : hardline
             : "";
 
         if (shouldBreak) {
