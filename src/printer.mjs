@@ -2122,12 +2122,16 @@ function printNode(path, options, print) {
       return [
         " catch",
         node.what
-          ? [
+          ? group([
               " (",
-              join(" | ", path.map(print, "what")),
-              node.variable ? [" ", print("variable")] : "",
+              indent([
+                softline,
+                join([" |", line], path.map(print, "what")),
+                node.variable ? [" ", print("variable")] : "",
+              ]),
+              softline,
               ")",
-            ]
+            ])
           : "",
         printBodyControlStructure(path, options, print, "body"),
       ];

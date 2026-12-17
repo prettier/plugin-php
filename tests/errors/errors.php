@@ -47,6 +47,12 @@ try {
     // Comment
 }
 
+try {
+    do_something();
+} catch (\Some\Rather\Obscure\Exception | \Another\Obscure\Exception $exception) {
+    handle_exception();
+}
+
 // PHP 8.0 non-capturing exception catch
 try {
     // Something
