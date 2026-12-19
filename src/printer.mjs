@@ -506,12 +506,28 @@ function printMemberChain(path, options, print) {
     lastNodeBeforeIndent.kind !== "call" &&
     shouldInsertEmptyLineAfter(lastNodeBeforeIndent);
 
-  const expanded = [
-    printGroup(groups[0]),
-    shouldMerge ? groups.slice(1, 2).map(printGroup) : "",
-    shouldHaveEmptyLineBeforeIndent ? hardline : "",
-    printIndentedGroup(groups.slice(shouldMerge ? 2 : 1)),
-  ];
+  // Keep $class::method() together when it fits, even if the chain breaks.
+  // Unlike shouldMerge, this still allows a break before :: on long calls.
+  const groupStaticCall =
+    !shouldMerge &&
+    !hasComment &&
+    !shouldHaveEmptyLineBeforeIndent &&
+    groups[0].length === 1 &&
+    groups[0][0].node.kind === "variable" &&
+    groups[1][0].node.kind === "staticlookup" &&
+    groups[1][1]?.node.kind === "call";
+
+  const expanded = groupStaticCall
+    ? [
+        group([printedGroups[0], indent([softline, printedGroups[1]])]),
+        printIndentedGroup(groups.slice(2)),
+      ]
+    : [
+        printGroup(groups[0]),
+        shouldMerge ? groups.slice(1, 2).map(printGroup) : "",
+        shouldHaveEmptyLineBeforeIndent ? hardline : "",
+        printIndentedGroup(groups.slice(shouldMerge ? 2 : 1)),
+      ];
 
   const callExpressions = printedNodes.filter(
     (tuple) => tuple.node.kind === "call"

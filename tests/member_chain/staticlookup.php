@@ -37,6 +37,10 @@ DBwithlongname::table('identity')->insertReallyReallyReallyLongName()->someOther
 
 $DBwithlongname->table('identity')::insertReallyReallyReallyLongName()->someOtherReallyReallyLong();
 
+$thisIsAReallyLongVariableNameUsedToTriggerTheBehaviour::staticMethod()->anotherMethod();
+$repositoryClass::findById($id)->withRelatedRecords()->includeArchivedRecords()->first();
+$thisIsAReallyLongVariableNameUsedToTriggerTheBehaviour::aMethodThatCannotFitOnTheFirstLine()->anotherMethod();
+
 $page = TableRegistry
     ::get('Pages')
     ::findByPath($path)
