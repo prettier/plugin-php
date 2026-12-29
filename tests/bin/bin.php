@@ -331,3 +331,8 @@ $username = $_GET['user'] ?? $_POST['user'] ?? 'nobody';
 $this->request->data['comments']['user_id'] = $this->request->data['comments']['user_id'] ?? 'value';
 // Instead of repeating variables with long names, the equal coalesce operator is used
 $this->request->data['comments']['user_id'] ??= 'value';
+
+$var = $a ?? $b ?? $c ?? $d ?? $e;
+$var = ($a ?? $b) ?? $c;
+$var = $a ?? /* comment */ $b ?? $c;
+return $data['template_name'] ?? $data['templateName'] ?? $this->templateName ?? $this->template_name ?? null;

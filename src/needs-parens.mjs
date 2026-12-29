@@ -90,6 +90,15 @@ function needsParens(path, options) {
             return true;
           }
 
+          // ?? is right-associative, so a ?? chain needs no parens
+          // around its right operand: $a ?? $b ?? $c already means
+          // $a ?? ($b ?? $c). The left operand is different: without
+          // parens ($a ?? $b) ?? $c would reparse as $a ?? ($b ?? $c),
+          // so keep the parens there to preserve the grouping.
+          if (po === "??" && no === "??") {
+            return key === "left";
+          }
+
           if (pp === np && key === "right") {
             return true;
           }
