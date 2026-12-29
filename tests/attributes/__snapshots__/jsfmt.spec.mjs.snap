@@ -1,4 +1,4 @@
-// Jest Snapshot v1, https://goo.gl/fbAQLP
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
 exports[`attributes.php 1`] = `
 ====================================options=====================================
@@ -408,7 +408,9 @@ class ApplyAutoRenewInsertionCommand extends Command
             third: "cccc",
         )]
         function () {};
-        $anon = new #[Lazy, Title("Staff")] class extends Component {};
+        $anon = new
+        #[Lazy, Title("Staff")]
+        class extends Component {};
     }
 }
 
