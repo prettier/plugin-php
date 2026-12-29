@@ -7120,6 +7120,50 @@ try // Comment
     $a = null;
 }
 
+try {
+    $a = 1;
+}
+
+// comment before catch with a blank line before it
+catch (Exception $e) {
+    $b = 2;
+}
+
+// comment before finally with a blank line before it
+finally {
+    $c = 3;
+}
+
+try {
+    $a = 1;
+} // trailing comment on try closing brace
+catch (Exception $e) {
+    $b = 2;
+} // trailing comment on catch closing brace
+finally {
+    $c = 3;
+}
+
+try {
+    $a = 1;
+} /* inline comment between try and catch */ catch (Exception $e) {
+    $b = 2;
+} /* inline comment between catch and finally */ finally {
+    $c = 3;
+}
+
+try {
+    $a = 1;
+}
+/* own line comment before catch */
+catch (Exception $e) {
+    $b = 2;
+}
+/* own line comment before finally */
+finally {
+    $c = 3;
+}
+
 =====================================output=====================================
 <?php
 
@@ -7191,6 +7235,52 @@ try {
 } finally {
     // Comment 8
     $a = null;
+}
+
+try {
+    $a = 1;
+}
+
+// comment before catch with a blank line before it
+catch (Exception $e) {
+    $b = 2;
+}
+
+// comment before finally with a blank line before it
+finally {
+    $c = 3;
+}
+
+try {
+    $a = 1;
+}
+// trailing comment on try closing brace
+catch (Exception $e) {
+    $b = 2;
+}
+// trailing comment on catch closing brace
+finally {
+    $c = 3;
+}
+
+try {
+    $a = 1;
+} /* inline comment between try and catch */ catch (Exception $e) {
+    $b = 2;
+} /* inline comment between catch and finally */ finally {
+    $c = 3;
+}
+
+try {
+    $a = 1;
+}
+/* own line comment before catch */
+catch (Exception $e) {
+    $b = 2;
+}
+/* own line comment before finally */
+finally {
+    $c = 3;
 }
 
 ================================================================================

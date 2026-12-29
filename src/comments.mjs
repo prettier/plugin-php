@@ -184,6 +184,13 @@ function handleEndOfLineComment(comment, text, options) {
 function handleRemainingComment(comment, text, options) {
   const { precedingNode, enclosingNode, followingNode } = comment;
   return (
+    handleTryBetweenBlockComments(
+      enclosingNode,
+      followingNode,
+      precedingNode,
+      comment,
+      text
+    ) ||
     handleIfStatementComments(
       text,
       precedingNode,
@@ -729,11 +736,11 @@ function handleAssignComments(enclosingNode, followingNode, comment) {
   return false;
 }
 
-function handleTryComments(
+function handleTryBetweenBlockComments(
   enclosingNode,
   followingNode,
-  comment,
   precedingNode,
+  comment,
   text
 ) {
   if (!enclosingNode || enclosingNode.kind !== "try" || !followingNode) {
@@ -756,6 +763,32 @@ function handleTryComments(
       addDanglingComment(enclosingNode, comment);
       return true;
     }
+  }
+
+  return false;
+}
+
+function handleTryComments(
+  enclosingNode,
+  followingNode,
+  comment,
+  precedingNode,
+  text
+) {
+  if (!enclosingNode || enclosingNode.kind !== "try" || !followingNode) {
+    return false;
+  }
+
+  if (
+    handleTryBetweenBlockComments(
+      enclosingNode,
+      followingNode,
+      precedingNode,
+      comment,
+      text
+    )
+  ) {
+    return true;
   }
 
   if (followingNode.kind === "block") {

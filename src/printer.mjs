@@ -1634,6 +1634,41 @@ function needsHardlineAfterDanglingComment(node) {
   return lastDanglingComment && !isBlockComment(lastDanglingComment);
 }
 
+function hasOwnLineDanglingBlockComment(node, options) {
+  if (!node.comments) {
+    return false;
+  }
+
+  return node.comments.some(
+    (comment) =>
+      !comment.leading &&
+      !comment.trailing &&
+      isBlockComment(comment) &&
+      hasNewline(options.originalText, locStart(comment), {
+        backwards: true,
+      })
+  );
+}
+
+function danglingCommentsNeedHardline(node, options) {
+  return (
+    needsHardlineAfterDanglingComment(node) ||
+    hasOwnLineDanglingBlockComment(node, options)
+  );
+}
+
+function shouldPrintBlankLineBeforeDanglingComments(
+  options,
+  precedingNode,
+  node
+) {
+  if (!precedingNode || !node.comments) {
+    return false;
+  }
+
+  return isNextLineEmpty(options.originalText, locEnd(precedingNode));
+}
+
 function stringHasNewLines(node) {
   return node.raw.includes("\n");
 }
@@ -2111,10 +2146,21 @@ function printNode(path, options, print) {
 
       if (node.always) {
         if (hasDanglingComments(node)) {
+          const precedingNode = node.catches
+            ? node.catches[node.catches.length - 1]
+            : node.body;
+
           parts.push(
-            needsHardlineAfterDanglingComment(node)
+            danglingCommentsNeedHardline(node, options)
               ? [
                   hardline,
+                  shouldPrintBlankLineBeforeDanglingComments(
+                    options,
+                    precedingNode,
+                    node
+                  )
+                    ? hardline
+                    : "",
                   printDanglingComments(path, options, true),
                   hardline,
                   "finally",
@@ -2134,10 +2180,26 @@ function printNode(path, options, print) {
     }
     case "catch": {
       if (hasDanglingComments(node)) {
+        const tryNode =
+          path.parent && path.parent.kind === "try" ? path.parent : null;
+        const catchIndex = tryNode ? tryNode.catches.indexOf(node) : -1;
+        const precedingNode = tryNode
+          ? catchIndex > 0
+            ? tryNode.catches[catchIndex - 1]
+            : tryNode.body
+          : null;
+
         return [
-          needsHardlineAfterDanglingComment(node)
+          danglingCommentsNeedHardline(node, options)
             ? [
                 hardline,
+                shouldPrintBlankLineBeforeDanglingComments(
+                  options,
+                  precedingNode,
+                  node
+                )
+                  ? hardline
+                  : "",
                 printDanglingComments(path, options, true),
                 hardline,
                 "catch",
