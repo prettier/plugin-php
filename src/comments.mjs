@@ -1,5 +1,5 @@
 import { util as prettierUtil, doc } from "prettier";
-import { isLookupNode } from "./util.mjs";
+import { getNamespacePositions, isLookupNode } from "./util.mjs";
 import { locStart, locEnd } from "./loc.mjs";
 
 const {
@@ -79,7 +79,20 @@ function handleOwnLineComment(comment, text, options) {
       followingNode,
       comment
     ) ||
-    handleDeclareComments(enclosingNode, precedingNode, followingNode, comment)
+    handleDeclareComments(
+      enclosingNode,
+      precedingNode,
+      followingNode,
+      comment
+    ) ||
+    handleNamespaceComments(
+      enclosingNode,
+      precedingNode,
+      followingNode,
+      comment,
+      text,
+      true
+    )
   );
 }
 
@@ -157,7 +170,8 @@ function handleEndOfLineComment(comment, text, options) {
       enclosingNode,
       precedingNode,
       followingNode,
-      comment
+      comment,
+      text
     ) ||
     handleDeclareComments(
       enclosingNode,
@@ -213,7 +227,8 @@ function handleRemainingComment(comment, text, options) {
       enclosingNode,
       precedingNode,
       followingNode,
-      comment
+      comment,
+      text
     )
   );
 }
@@ -758,23 +773,38 @@ function handleNamespaceComments(
   enclosingNode,
   precedingNode,
   followingNode,
-  comment
+  comment,
+  text,
+  isOwnLine = false
 ) {
-  if (
-    !followingNode &&
-    !precedingNode &&
-    enclosingNode &&
-    enclosingNode.kind === "namespace" &&
-    !enclosingNode.withBrackets
-  ) {
+  if (!enclosingNode || enclosingNode.kind !== "namespace") {
+    return false;
+  }
+
+  // Comments between the `namespace` keyword and the terminating `;` or
+  // `{` (around the name, which is a string and not a child node) stay as
+  // dangling comments on the namespace node, and the printer puts them
+  // back in those slots. Without this they were attached as trailing
+  // comments or as leading comments of the first child, which moved them
+  // after the `;` or inside the braces.
+  const positions = getNamespacePositions(text, enclosingNode);
+  if (positions && locStart(comment) < positions.terminatorIndex) {
+    addDanglingComment(enclosingNode, comment);
+    return true;
+  }
+
+  // Own line handling did not route to this handler before. Only claim
+  // the before-terminator comments above there, and leave own line
+  // comments after the `;` or `{` to the default attachment, which
+  // keeps following docblocks and comments on their own lines.
+  if (isOwnLine) {
+    return false;
+  }
+
+  if (!followingNode && !precedingNode && !enclosingNode.withBrackets) {
     addTrailingComment(enclosingNode, comment);
     return true;
-  } else if (
-    !precedingNode &&
-    enclosingNode &&
-    enclosingNode.kind === "namespace" &&
-    !enclosingNode.withBrackets
-  ) {
+  } else if (!precedingNode && !enclosingNode.withBrackets) {
     addDanglingComment(enclosingNode, comment);
     return true;
   }

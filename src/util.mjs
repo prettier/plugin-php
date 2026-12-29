@@ -443,6 +443,57 @@ function hasDanglingComments(node) {
   );
 }
 
+function skipSpaceAndComments(text, index) {
+  let idx = index;
+  for (;;) {
+    while (idx < text.length && /\s/.test(text[idx])) {
+      idx++;
+    }
+    if (text.startsWith("/*", idx)) {
+      const end = text.indexOf("*/", idx + 2);
+      if (end === -1) {
+        return text.length;
+      }
+      idx = end + 2;
+    } else if (text.startsWith("//", idx) || text[idx] === "#") {
+      const end = text.indexOf("\n", idx);
+      if (end === -1) {
+        return text.length;
+      }
+      idx = end;
+    } else {
+      return idx;
+    }
+  }
+}
+
+// The namespace name is a plain string in the AST, not a child node, so
+// comments around it have no node to attach to. Locate the name and the
+// closing `;` or `{` in the original text so those comments can be kept
+// in place instead of moving after the terminator.
+function getNamespacePositions(text, node) {
+  if (!text || !node || node.kind !== "namespace") {
+    return null;
+  }
+  const start = locStart(node);
+  if (typeof start !== "number") {
+    return null;
+  }
+  let idx = start + "namespace".length;
+  if (text.slice(start, idx).toLowerCase() !== "namespace") {
+    return null;
+  }
+  idx = skipSpaceAndComments(text, idx);
+  const nameStart = idx;
+  const name = typeof node.name === "string" ? node.name : "";
+  const nameEnd = nameStart + name.length;
+  if (name && text.slice(nameStart, nameEnd) !== name) {
+    return null;
+  }
+  const terminatorIndex = skipSpaceAndComments(text, nameEnd);
+  return { nameStart, nameEnd, terminatorIndex };
+}
+
 function isLookupNode(node) {
   return (
     node.kind === "propertylookup" ||
@@ -741,6 +792,7 @@ export {
   fileShouldEndWithHardline,
   maybeStripLeadingSlashFromUse,
   hasDanglingComments,
+  getNamespacePositions,
   docShouldHaveTrailingNewline,
   isLookupNode,
   isFirstChildrenInlineNode,
