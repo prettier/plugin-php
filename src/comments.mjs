@@ -61,7 +61,13 @@ function handleOwnLineComment(comment, text, options) {
       comment,
       options
     ) ||
-    handleTryComments(enclosingNode, followingNode, comment) ||
+    handleTryComments(
+      enclosingNode,
+      followingNode,
+      comment,
+      precedingNode,
+      text
+    ) ||
     handleClassMemberStatementComments(enclosingNode, followingNode, comment) ||
     handleClassComments(enclosingNode, followingNode, comment) ||
     handleFunctionParameter(
@@ -134,7 +140,13 @@ function handleEndOfLineComment(comment, text, options) {
       comment,
       options
     ) ||
-    handleTryComments(enclosingNode, followingNode, comment) ||
+    handleTryComments(
+      enclosingNode,
+      followingNode,
+      comment,
+      precedingNode,
+      text
+    ) ||
     handleClassComments(enclosingNode, followingNode, comment) ||
     handleFunctionParameter(
       text,
@@ -172,6 +184,13 @@ function handleEndOfLineComment(comment, text, options) {
 function handleRemainingComment(comment, text, options) {
   const { precedingNode, enclosingNode, followingNode } = comment;
   return (
+    handleTryBetweenBlockComments(
+      enclosingNode,
+      followingNode,
+      precedingNode,
+      comment,
+      text
+    ) ||
     handleIfStatementComments(
       text,
       precedingNode,
@@ -717,9 +736,59 @@ function handleAssignComments(enclosingNode, followingNode, comment) {
   return false;
 }
 
-function handleTryComments(enclosingNode, followingNode, comment) {
+function handleTryBetweenBlockComments(
+  enclosingNode,
+  followingNode,
+  precedingNode,
+  comment,
+  text
+) {
   if (!enclosingNode || enclosingNode.kind !== "try" || !followingNode) {
     return false;
+  }
+
+  const isAfterBodyOrCatch =
+    precedingNode === enclosingNode.body ||
+    (enclosingNode.catches && enclosingNode.catches.includes(precedingNode));
+
+  if (isAfterBodyOrCatch && followingNode.kind === "catch") {
+    addDanglingComment(followingNode, comment);
+    return true;
+  }
+
+  if (isAfterBodyOrCatch && followingNode === enclosingNode.always) {
+    const between = text.slice(locEnd(precedingNode), locStart(comment));
+
+    if (!/\bfinally\b/.test(between)) {
+      addDanglingComment(enclosingNode, comment);
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function handleTryComments(
+  enclosingNode,
+  followingNode,
+  comment,
+  precedingNode,
+  text
+) {
+  if (!enclosingNode || enclosingNode.kind !== "try" || !followingNode) {
+    return false;
+  }
+
+  if (
+    handleTryBetweenBlockComments(
+      enclosingNode,
+      followingNode,
+      precedingNode,
+      comment,
+      text
+    )
+  ) {
+    return true;
   }
 
   if (followingNode.kind === "block") {
