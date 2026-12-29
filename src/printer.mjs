@@ -2110,15 +2110,51 @@ function printNode(path, options, print) {
       }
 
       if (node.always) {
-        parts.push(
-          " finally",
-          printBodyControlStructure(path, options, print, "always")
-        );
+        if (hasDanglingComments(node)) {
+          parts.push(
+            needsHardlineAfterDanglingComment(node)
+              ? [
+                  hardline,
+                  printDanglingComments(path, options, true),
+                  hardline,
+                  "finally",
+                ]
+              : [" ", printDanglingComments(path, options, true), " finally"],
+            printBodyControlStructure(path, options, print, "always")
+          );
+        } else {
+          parts.push(
+            " finally",
+            printBodyControlStructure(path, options, print, "always")
+          );
+        }
       }
 
       return parts;
     }
     case "catch": {
+      if (hasDanglingComments(node)) {
+        return [
+          needsHardlineAfterDanglingComment(node)
+            ? [
+                hardline,
+                printDanglingComments(path, options, true),
+                hardline,
+                "catch",
+              ]
+            : [" ", printDanglingComments(path, options, true), " catch"],
+          node.what
+            ? [
+                " (",
+                join(" | ", path.map(print, "what")),
+                node.variable ? [" ", print("variable")] : "",
+                ")",
+              ]
+            : "",
+          printBodyControlStructure(path, options, print, "body"),
+        ];
+      }
+
       return [
         " catch",
         node.what
