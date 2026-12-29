@@ -1358,13 +1358,20 @@ function printClass(path, options, print) {
       : " ",
   ]);
 
+  const danglingComments = printDanglingComments(path, options, true);
+  const bodyIsEmpty = !node.body || node.body.length === 0;
+
   const printedBody = [
     "{",
     indent([
       hasEmptyClassBody ? "" : hardline,
       printStatements(path, options, print, "body"),
+      // Dangling comments on an empty body must stay inside `indent`:
+      // printed outside it, only the first comment line inherits the
+      // hardline indent and the rest dedent to the class level (#1676).
+      bodyIsEmpty ? danglingComments : "",
     ]),
-    printDanglingComments(path, options, true),
+    bodyIsEmpty ? "" : danglingComments,
     hasEmptyClassBody ? "" : hardline,
     "}",
   ];

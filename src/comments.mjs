@@ -464,7 +464,7 @@ function handleClassMemberStatementComments(
 function handleClassComments(enclosingNode, followingNode, comment) {
   if (
     enclosingNode &&
-    ["class", "interface", "trait"].includes(enclosingNode.kind)
+    ["class", "interface", "trait", "enum"].includes(enclosingNode.kind)
   ) {
     if (enclosingNode.__parent_new_arguments?.includes(followingNode)) {
       return false;
