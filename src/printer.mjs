@@ -1055,12 +1055,21 @@ function printLines(path, options, print, childrenAttribute = "children") {
       const nextV = path.getNode(index + 1);
       const skipLastComment = nextV && nextV.children && nextV.children.length;
 
+      // Prettier core prints leading/trailing comments attached to the
+      // inline node itself, so only dangling comments need printing here.
+      // Printing the rest again duplicates them on every run (#517).
+      const danglingInlineComments = (childNode.comments || []).filter(
+        (comment) => !comment.leading && !comment.trailing
+      );
+
       const afterInline =
         childNode.comments && childNode.comments.length
           ? [
               openTag,
               hardline,
-              skipLastComment ? printComments(childNode.comments, options) : "",
+              skipLastComment && danglingInlineComments.length
+                ? printComments(danglingInlineComments, options)
+                : "",
               hardline,
             ]
           : isProgramLikeNode(node) && isLastNode
