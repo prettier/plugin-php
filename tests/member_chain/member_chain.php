@@ -92,3 +92,22 @@ $var = Foo::keys($items)->filter(function ($x) { return $x > 2; })->map(function
 (new static(func_get_args()))->offset(10)->push($this)->each(function ($item) {
     VarDumper::dump($item);
 });
+
+$builder->firstMethod()->secondMethod([
+    new ClassName('c-' . $some_long_variable, [
+        EXTEND::THIS, LINE::SO, IT::HASNEWLINES
+    ]),
+    new ClassName('c-' . $some_long_variable, [
+        EXTEND::THIS, LINE::SO, IT::HASNEWLINES
+    ]),
+]);
+
+$builder->firstMethod()->secondMethod([
+    new ClassName('c-' . $some_long_variable, [
+        EXTEND::THIS, LINE::SO, IT::HASNEWLINES
+    ]),
+    // comment
+    new ClassName('c-' . $some_long_variable, [
+        EXTEND::THIS, LINE::SO, IT::HASNEWLINES
+    ]),
+]);
