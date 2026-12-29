@@ -2119,16 +2119,271 @@ function printNode(path, options, print) {
       return parts;
     }
     case "catch": {
+      if (!node.what) {
+        return [
+          " catch",
+          printBodyControlStructure(path, options, print, "body"),
+        ];
+      }
+
+      const danglingComments = (node.comments || []).filter(
+        (comment) => !comment.leading && !comment.trailing
+      );
+
+      if (danglingComments.length === 0) {
+        return [
+          " catch",
+          [
+            " (",
+            join(" | ", path.map(print, "what")),
+            node.variable ? [" ", print("variable")] : "",
+            ")",
+          ],
+          printBodyControlStructure(path, options, print, "body"),
+        ];
+      }
+
+      // Comments inside the catch parens are dangling on the catch node.
+      // Print each one in the slot between the tokens it was written
+      // between: before the first exception type, between two types
+      // joined with |, between the last type and the variable, or
+      // after the last header token before the closing paren.
+      const openParen = options.originalText.indexOf("(", locStart(node));
+      const tokenStarts = node.what.map((what) => locStart(what));
+      const tokenEnds = node.what.map((what) => locEnd(what));
+      const closeParen = options.originalText.lastIndexOf(
+        ")",
+        locStart(node.body)
+      );
+      const slotCount = node.variable
+        ? node.what.length + 2
+        : node.what.length + 1;
+      const slots = Array.from({ length: slotCount }, () => []);
+      const beforeParenComments = danglingComments.filter(
+        (comment) => locStart(comment) < openParen
+      );
+      const afterParenComments = danglingComments.filter(
+        (comment) => locStart(comment) > closeParen
+      );
+      const insideComments = danglingComments.filter(
+        (comment) =>
+          locStart(comment) > openParen && locStart(comment) < closeParen
+      );
+
+      insideComments.forEach((comment) => {
+        const at = locStart(comment);
+        let slot = slotCount - 1;
+
+        tokenStarts.forEach((start, index) => {
+          if (at < start && slot === slotCount - 1) {
+            slot = index;
+          }
+        });
+
+        if (node.variable && at < locStart(node.variable)) {
+          slot = Math.min(slot, node.what.length);
+        }
+
+        slots[slot].push(comment);
+      });
+
+      const slotRange = (slot) => {
+        if (slot === 0) {
+          return [openParen + 1, tokenStarts[0]];
+        }
+        if (slot === slotCount - 1) {
+          return [
+            node.variable
+              ? locEnd(node.variable)
+              : tokenEnds[tokenEnds.length - 1],
+            closeParen,
+          ];
+        }
+        if (node.variable && slot === node.what.length) {
+          return [tokenEnds[tokenEnds.length - 1], locStart(node.variable)];
+        }
+        return [tokenEnds[slot - 1], tokenStarts[slot]];
+      };
+      const slotBroken = slots.map(
+        (comments, slot) =>
+          comments.length > 0 &&
+          (comments.some((comment) => comment.kind === "commentline") ||
+            hasNewlineInRange(
+              options.originalText,
+              slotRange(slot)[0],
+              slotRange(slot)[1]
+            ))
+      );
+
+      const printSlotComments = (comments) => {
+        const parts = [];
+        comments.forEach((comment, index) => {
+          comment.printed = true;
+          parts.push(comment.value);
+          if (index < comments.length - 1) {
+            parts.push(" ");
+          }
+        });
+        return parts;
+      };
+      const printBrokenSlotComments = (comments) => {
+        const parts = [];
+        comments.forEach((comment, index) => {
+          comment.printed = true;
+          parts.push(comment.value);
+          if (index < comments.length - 1) {
+            parts.push(hardline);
+            if (isNextLineEmpty(options.originalText, locEnd(comment))) {
+              parts.push(hardline);
+            }
+          }
+        });
+        return parts;
+      };
+
+      const slotHasBlankBefore = (comments) =>
+        comments.length > 0 &&
+        isPreviousLineEmpty(options.originalText, locStart(comments[0]));
+      const slotHasBlankAfter = (comments) =>
+        comments.length > 0 &&
+        isNextLineEmpty(
+          options.originalText,
+          locEnd(comments[comments.length - 1])
+        );
+
+      const printedWhats = path.map(print, "what");
+      const headerParts = [softline];
+
+      if (slots[0].length > 0) {
+        headerParts.push(
+          slotBroken[0]
+            ? [
+                ...(slotHasBlankBefore(slots[0]) ? [hardline] : []),
+                ...printBrokenSlotComments(slots[0]),
+                hardline,
+                ...(slotHasBlankAfter(slots[0]) ? [hardline] : []),
+              ]
+            : [...printSlotComments(slots[0]), " "]
+        );
+      }
+
+      printedWhats.forEach((printedWhat, index) => {
+        if (index > 0) {
+          const slot = index;
+          if (slots[slot].length === 0) {
+            headerParts.push(" | ");
+          } else {
+            const pipeIndex = options.originalText.indexOf(
+              "|",
+              tokenEnds[index - 1]
+            );
+            const beforePipe =
+              pipeIndex >= 0 && pipeIndex < tokenStarts[index]
+                ? slots[slot].filter((comment) => locStart(comment) < pipeIndex)
+                : [];
+            const afterPipe =
+              beforePipe.length === 0
+                ? slots[slot]
+                : slots[slot].filter(
+                    (comment) => locStart(comment) > pipeIndex
+                  );
+            if (slotBroken[slot]) {
+              if (beforePipe.length === 0) {
+                headerParts.push(
+                  " | ",
+                  ...printBrokenSlotComments(afterPipe),
+                  hardline,
+                  ...(slotHasBlankAfter(slots[slot]) ? [hardline] : [])
+                );
+              } else {
+                headerParts.push(
+                  ...(slotHasBlankBefore(slots[slot])
+                    ? [hardline, hardline]
+                    : [" "]),
+                  ...printBrokenSlotComments(beforePipe),
+                  hardline,
+                  ...(slotHasBlankAfter(beforePipe) ? [hardline] : []),
+                  "|"
+                );
+                if (afterPipe.length > 0) {
+                  headerParts.push(
+                    " ",
+                    ...printBrokenSlotComments(afterPipe),
+                    hardline,
+                    ...(slotHasBlankAfter(slots[slot]) ? [hardline] : [])
+                  );
+                } else {
+                  headerParts.push(" ");
+                }
+              }
+            } else if (beforePipe.length === 0) {
+              headerParts.push(" | ", ...printSlotComments(afterPipe), " ");
+            } else if (afterPipe.length === 0) {
+              headerParts.push(" ", ...printSlotComments(beforePipe), " | ");
+            } else {
+              headerParts.push(
+                " ",
+                ...printSlotComments(beforePipe),
+                " | ",
+                ...printSlotComments(afterPipe),
+                " "
+              );
+            }
+          }
+        }
+        headerParts.push(printedWhat);
+      });
+
+      const variableSlot = node.what.length;
+      if (node.variable) {
+        if (slots[variableSlot].length === 0) {
+          headerParts.push(" ");
+        } else if (slotBroken[variableSlot]) {
+          headerParts.push(
+            ...(slotHasBlankBefore(slots[variableSlot])
+              ? [hardline, hardline]
+              : [" "]),
+            ...printBrokenSlotComments(slots[variableSlot]),
+            hardline,
+            ...(slotHasBlankAfter(slots[variableSlot]) ? [hardline] : [])
+          );
+        } else {
+          headerParts.push(" ", ...printSlotComments(slots[variableSlot]), " ");
+        }
+        headerParts.push(print("variable"));
+      }
+
+      const lastSlot = slotCount - 1;
+      if (slots[lastSlot].length > 0) {
+        headerParts.push(
+          slotBroken[lastSlot]
+            ? [
+                ...(slotHasBlankBefore(slots[lastSlot])
+                  ? [hardline, hardline]
+                  : [" "]),
+                ...printBrokenSlotComments(slots[lastSlot]),
+                ...(slotHasBlankAfter(slots[lastSlot]) ? [hardline] : []),
+              ]
+            : [" ", ...printSlotComments(slots[lastSlot])]
+        );
+      }
+
+      const printParenSideComments = (comments) => {
+        const parts = [];
+        comments.forEach((comment, commentIndex) => {
+          comment.printed = true;
+          parts.push(commentIndex === 0 ? " " : " ", comment.value);
+        });
+        return parts;
+      };
+
       return [
         " catch",
-        node.what
-          ? [
-              " (",
-              join(" | ", path.map(print, "what")),
-              node.variable ? [" ", print("variable")] : "",
-              ")",
-            ]
-          : "",
+        ...printParenSideComments(beforeParenComments),
+        group([" (", indent(headerParts), softline, ")"], {
+          shouldBreak: slotBroken.some(Boolean),
+        }),
+        ...printParenSideComments(afterParenComments),
         printBodyControlStructure(path, options, print, "body"),
       ];
     }

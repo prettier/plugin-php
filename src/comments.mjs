@@ -62,6 +62,13 @@ function handleOwnLineComment(comment, text, options) {
       options
     ) ||
     handleTryComments(enclosingNode, followingNode, comment) ||
+    handleCatchComments(
+      text,
+      precedingNode,
+      enclosingNode,
+      followingNode,
+      comment
+    ) ||
     handleClassMemberStatementComments(enclosingNode, followingNode, comment) ||
     handleClassComments(enclosingNode, followingNode, comment) ||
     handleFunctionParameter(
@@ -135,6 +142,13 @@ function handleEndOfLineComment(comment, text, options) {
       options
     ) ||
     handleTryComments(enclosingNode, followingNode, comment) ||
+    handleCatchComments(
+      text,
+      precedingNode,
+      enclosingNode,
+      followingNode,
+      comment
+    ) ||
     handleClassComments(enclosingNode, followingNode, comment) ||
     handleFunctionParameter(
       text,
@@ -187,6 +201,13 @@ function handleRemainingComment(comment, text, options) {
       followingNode,
       comment,
       options
+    ) ||
+    handleCatchComments(
+      text,
+      precedingNode,
+      enclosingNode,
+      followingNode,
+      comment
     ) ||
     handleCommentInEmptyParens(text, enclosingNode, comment, options) ||
     handleClassComments(enclosingNode, followingNode, comment) ||
@@ -712,6 +733,66 @@ function handleAssignComments(enclosingNode, followingNode, comment) {
       addLeadingComment(followingNode, comment);
       return true;
     }
+  }
+
+  return false;
+}
+
+function handleCatchComments(
+  text,
+  precedingNode,
+  enclosingNode,
+  followingNode,
+  comment
+) {
+  if (
+    !enclosingNode ||
+    enclosingNode.kind !== "catch" ||
+    !enclosingNode.what ||
+    enclosingNode.what.length === 0 ||
+    !enclosingNode.body
+  ) {
+    return false;
+  }
+
+  // Comments between the parentheses of a catch header belong to the
+  // header. Left to the core they attach to the following type or
+  // variable, or as leading comments of the catch body when they sit
+  // right before the closing paren, which moves them inside the body.
+  const openParen = text.indexOf("(", locStart(enclosingNode));
+  const closeParen = text.lastIndexOf(")", locStart(enclosingNode.body));
+  const start = locStart(comment);
+  const catchKeywordEnd = locStart(enclosingNode) + "catch".length;
+
+  if (start > openParen && start < closeParen) {
+    addDanglingComment(enclosingNode, comment);
+    return true;
+  }
+
+  // A same-line block comment between the catch keyword and the
+  // opening paren, or between the closing paren and the body, stays
+  // on the header line. Line comments and comments on their own
+  // lines keep the default attachment for now.
+  if (
+    comment.kind === "commentblock" &&
+    start > catchKeywordEnd &&
+    start < openParen &&
+    !hasNewlineInRange(text, catchKeywordEnd, start) &&
+    !hasNewlineInRange(text, locEnd(comment), openParen)
+  ) {
+    addDanglingComment(enclosingNode, comment);
+    return true;
+  }
+
+  if (
+    comment.kind === "commentblock" &&
+    start > closeParen &&
+    start < locStart(enclosingNode.body) &&
+    !hasNewlineInRange(text, closeParen + 1, start) &&
+    !hasNewlineInRange(text, locEnd(comment), locStart(enclosingNode.body))
+  ) {
+    addDanglingComment(enclosingNode, comment);
+    return true;
   }
 
   return false;
