@@ -2726,7 +2726,8 @@ function printNode(path, options, print) {
         (node !== parent.body && parent.kind === "for") ||
         (parent.kind === "retif" &&
           parentParent &&
-          parentParent.kind !== "return");
+          parentParent.kind !== "return" &&
+          !(parent.test === node && parentParent.kind === "retif"));
 
       const shouldIndentIfInlining = [
         "assign",
