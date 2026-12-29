@@ -66,3 +66,86 @@ try // Comment
 {
     $a = null;
 }
+
+try {}
+catch(
+// comment
+Exception
+// comment
+$foo
+// comment
+) {}
+
+try {
+    foo();
+} catch (
+    /* header note */
+    Exception $foo
+    // after var
+) {
+    bar();
+}
+
+try {
+    foo();
+} catch (/* before */ Exception /* mid */ $foo /* after */) {
+    bar();
+}
+
+try {
+    foo();
+} catch (Exception
+    // no var comment
+) {
+    bar();
+}
+
+try {
+    foo();
+} catch (Exception | // mid comment
+    RuntimeException $e) {
+    bar();
+}
+
+try {
+    foo();
+} catch (Exception // mid comment
+    | RuntimeException $e) {
+    bar();
+}
+
+try {
+    foo();
+} catch (Exception /* a */ | /* b */ RuntimeException $e) {
+    bar();
+}
+
+try {
+    foo();
+} catch /* before paren */ (Exception $e) {
+    bar();
+}
+
+try {
+    foo();
+} catch (Exception $e) /* after paren */ {
+    bar();
+}
+
+try {}
+catch (
+
+    /* blank before first */
+
+    Exception $e) {}
+
+try {} catch (Exception
+
+
+    // blank before var
+    $e) {}
+
+try {} catch (Exception
+    // var comment
+
+    $e) {}
