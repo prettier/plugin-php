@@ -1425,3 +1425,60 @@ class Bar extends Foo
 
 ================================================================================
 `;
+
+exports[`empty-body-comments.php 1`] = `
+====================================options=====================================
+parsers: ["php"]
+printWidth: 80
+                                                                                | printWidth
+=====================================input======================================
+<?php
+
+class A
+{
+    // public function foo()
+    // {
+    //     return 42;
+    // }
+}
+
+class B {
+    /* block one */
+    // line two
+    /* block
+       three */
+    // line four
+}
+
+$x = new class {
+    // comment one
+    // comment two
+};
+
+=====================================output=====================================
+<?php
+
+class A
+{
+    // public function foo()
+    // {
+    //     return 42;
+    // }
+}
+
+class B
+{
+    /* block one */
+    // line two
+    /* block
+     three */
+    // line four
+}
+
+$x = new class {
+    // comment one
+    // comment two
+};
+
+================================================================================
+`;

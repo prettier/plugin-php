@@ -1,5 +1,31 @@
 // Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
+exports[`empty-body-comments.php 1`] = `
+====================================options=====================================
+parsers: ["php"]
+printWidth: 80
+                                                                                | printWidth
+=====================================input======================================
+<?php
+
+enum E
+{
+    // comment one
+    // comment two
+}
+
+=====================================output=====================================
+<?php
+
+enum E
+{
+    // comment one
+    // comment two
+}
+
+================================================================================
+`;
+
 exports[`enum.php 1`] = `
 ====================================options=====================================
 parsers: ["php"]
