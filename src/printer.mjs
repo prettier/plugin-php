@@ -13,6 +13,7 @@ import { locStart, locEnd } from "./loc.mjs";
 
 import {
   getLast,
+  getNamespacePositions,
   getPenultimate,
   lineShouldEndWithSemicolon,
   printNumber,
@@ -1151,6 +1152,193 @@ function printStatements(path, options, print, childrenAttribute) {
   }, childrenAttribute);
 }
 
+function printNamespace(path, options, print) {
+  const { node } = path;
+  const positions = getNamespacePositions(options.originalText, node);
+  const dangling = (node.comments || []).filter(
+    (comment) => !comment.leading && !comment.trailing
+  );
+  const isBeforeName = (comment) =>
+    positions && locStart(comment) < positions.nameStart;
+  const isAfterName = (comment) =>
+    positions &&
+    locStart(comment) >= positions.nameEnd &&
+    locStart(comment) < positions.terminatorIndex;
+  const isAfterTerminator = (comment) =>
+    !positions || locStart(comment) > positions.terminatorIndex;
+  const beforeName = dangling.filter(isBeforeName);
+  const afterName = dangling.filter(isAfterName);
+  const afterTerminator = dangling.filter(isAfterTerminator);
+  const needsHardlineAfter = (comments) => {
+    const last = getLast(comments);
+    return (
+      last &&
+      (last.kind === "commentline" ||
+        hasNewline(options.originalText, locEnd(last)))
+    );
+  };
+  const hasName = node.name && typeof node.name === "string";
+
+  // Join comments in one slot the way they were written: same-line
+  // block comments stay on the line separated by a space, comments on
+  // following lines keep their hardline. The generic dangling printer
+  // joins everything with hardlines, which split same-line comments
+  // onto separate lines.
+  const printSlotComments = (comments, indentContinuation = false) => {
+    const parts = [];
+    let continuation = null;
+    const pushPart = (part) => {
+      if (continuation) {
+        continuation.push(part);
+      } else {
+        parts.push(part);
+      }
+    };
+
+    comments.forEach((comment, index) => {
+      comment.printed = true;
+      pushPart(comment.value);
+
+      if (index === comments.length - 1) {
+        return;
+      }
+
+      const next = comments[index + 1];
+      const between = options.originalText.slice(
+        locEnd(comment),
+        locStart(next)
+      );
+
+      if (comment.kind === "commentline" || between.includes("\n")) {
+        const separator = [hardline];
+        if (isNextLineEmpty(options.originalText, locEnd(comment))) {
+          separator.push(hardline);
+        }
+        if (indentContinuation && !continuation) {
+          continuation = [...separator];
+          parts.push(indent(continuation));
+        } else {
+          separator.forEach(pushPart);
+        }
+      } else {
+        pushPart(" ");
+      }
+    });
+
+    return parts;
+  };
+
+  const headParts = (() => {
+    if (!hasName) {
+      if (beforeName.length === 0) {
+        return ["namespace "];
+      }
+
+      const [firstComment] = beforeName;
+      const startsOnNewLine =
+        firstComment.kind !== "commentline" &&
+        positions &&
+        hasNewlineInRange(
+          options.originalText,
+          locStart(node) + "namespace".length,
+          locStart(firstComment)
+        );
+
+      const lastIsLineComment = getLast(beforeName).kind === "commentline";
+
+      if (startsOnNewLine) {
+        return [
+          "namespace",
+          indent([hardline, printSlotComments(beforeName)]),
+          lastIsLineComment ? hardline : " ",
+        ];
+      }
+
+      return [
+        "namespace ",
+        printSlotComments(beforeName),
+        lastIsLineComment ? hardline : " ",
+      ];
+    }
+
+    if (beforeName.length === 0) {
+      return ["namespace ", node.name];
+    }
+
+    const [firstComment] = beforeName;
+    const startsOnNewLine =
+      firstComment.kind !== "commentline" &&
+      positions &&
+      hasNewlineInRange(
+        options.originalText,
+        locStart(node) + "namespace".length,
+        locStart(firstComment)
+      );
+
+    if (startsOnNewLine) {
+      const inner = [hardline, printSlotComments(beforeName)];
+      if (needsHardlineAfter(beforeName)) {
+        inner.push(hardline, node.name);
+      } else {
+        inner.push(" ", node.name);
+      }
+      return ["namespace", indent(inner)];
+    }
+
+    return [
+      "namespace ",
+      printSlotComments(beforeName, true),
+      needsHardlineAfter(beforeName)
+        ? indent([hardline, node.name])
+        : [" ", node.name],
+    ];
+  })();
+
+  // A comment before the opening brace of an empty bracketed namespace
+  // leaves behind an empty noop child with no comments attached to it.
+  // Printing that child added a stray blank line before the closing
+  // brace, so only children that actually print count here.
+  const printableChildren = node.children.filter(
+    (child) =>
+      child.kind !== "noop" || (child.comments && child.comments.length > 0)
+  );
+
+  return [
+    headParts,
+    afterName.length > 0
+      ? [
+          " ",
+          printSlotComments(afterName, true),
+          getLast(afterName).kind === "commentline"
+            ? hardline
+            : node.withBrackets
+              ? " "
+              : "",
+        ]
+      : hasName && node.withBrackets
+        ? " "
+        : "",
+    node.withBrackets ? "{" : ";",
+    afterTerminator.length > 0 ? [" ", printSlotComments(afterTerminator)] : "",
+    printableChildren.length > 0
+      ? node.withBrackets
+        ? indent([hardline, printLines(path, options, print)])
+        : [
+            printableChildren[0].kind === "inline"
+              ? ""
+              : [
+                  hardline,
+                  isNextLineEmptyAfterNamespace(options.originalText, node)
+                    ? hardline
+                    : "",
+                ],
+            printLines(path, options, print),
+          ]
+      : "",
+    node.withBrackets ? [hardline, "}"] : "",
+  ];
+}
+
 function printClassPart(
   path,
   options,
@@ -1706,32 +1894,7 @@ function printNode(path, options, print) {
     case "declaredirective":
       return [print("key"), "=", print("value")];
     case "namespace":
-      return [
-        "namespace ",
-        node.name && typeof node.name === "string"
-          ? [node.name, node.withBrackets ? " " : ""]
-          : "",
-        node.withBrackets ? "{" : ";",
-        hasDanglingComments(node)
-          ? [" ", printDanglingComments(path, options, true)]
-          : "",
-        node.children.length > 0
-          ? node.withBrackets
-            ? indent([hardline, printLines(path, options, print)])
-            : [
-                node.children[0].kind === "inline"
-                  ? ""
-                  : [
-                      hardline,
-                      isNextLineEmptyAfterNamespace(options.originalText, node)
-                        ? hardline
-                        : "",
-                    ],
-                printLines(path, options, print),
-              ]
-          : "",
-        node.withBrackets ? [hardline, "}"] : "",
-      ];
+      return printNamespace(path, options, print);
     case "usegroup":
       return group([
         "use ",
