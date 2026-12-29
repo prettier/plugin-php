@@ -239,7 +239,7 @@ function docShouldHaveTrailingNewline(path, recurse = 0) {
 
   if (
     (parentParent &&
-      ["call", "new", "echo"].includes(parentParent.kind) &&
+      ["call", "new"].includes(parentParent.kind) &&
       !["call", "array"].includes(parent.kind)) ||
     parent.kind === "parameter"
   ) {

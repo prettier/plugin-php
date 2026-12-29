@@ -2077,6 +2077,126 @@ printf(
 ================================================================================
 `;
 
+exports[`inline.php 1`] = `
+====================================options=====================================
+parsers: ["php"]
+phpVersion: "7.0"
+printWidth: 80
+                                                                                | printWidth
+=====================================input======================================
+<?php
+echo <<<TEXT
+hello
+TEXT;
+?>
+<p>after echo</p>
+<?php
+$message = <<<'TEXT'
+hello
+TEXT;
+?>
+<p>after assignment</p>
+<?= <<<TEXT
+hello
+TEXT
+?>
+<p>after short echo</p>
+<?php
+echo "prefix " . <<<'TEXT'
+hello
+TEXT;
+?>
+<p>after concatenation</p>
+<?php echo $message; ?>
+<p>ordinary echo</p>
+
+=====================================output=====================================
+<?php
+echo <<<TEXT
+hello
+TEXT;
+?>
+<p>after echo</p>
+<?php $message = <<<'TEXT'
+hello
+TEXT;
+?>
+<p>after assignment</p>
+<?= <<<TEXT
+hello
+TEXT
+?>
+<p>after short echo</p>
+<?php echo "prefix " .
+    <<<'TEXT'
+hello
+TEXT;
+?>
+<p>after concatenation</p>
+<?php echo $message; ?>
+<p>ordinary echo</p>
+
+================================================================================
+`;
+
+exports[`inline.php 2`] = `
+====================================options=====================================
+parsers: ["php"]
+phpVersion: "7.3"
+printWidth: 80
+                                                                                | printWidth
+=====================================input======================================
+<?php
+echo <<<TEXT
+hello
+TEXT;
+?>
+<p>after echo</p>
+<?php
+$message = <<<'TEXT'
+hello
+TEXT;
+?>
+<p>after assignment</p>
+<?= <<<TEXT
+hello
+TEXT
+?>
+<p>after short echo</p>
+<?php
+echo "prefix " . <<<'TEXT'
+hello
+TEXT;
+?>
+<p>after concatenation</p>
+<?php echo $message; ?>
+<p>ordinary echo</p>
+
+=====================================output=====================================
+<?php
+echo <<<TEXT
+hello
+TEXT; ?>
+<p>after echo</p>
+<?php $message = <<<'TEXT'
+hello
+TEXT; ?>
+<p>after assignment</p>
+<?= <<<TEXT
+hello
+TEXT ?>
+<p>after short echo</p>
+<?php echo "prefix " .
+    <<<'TEXT'
+    hello
+    TEXT; ?>
+<p>after concatenation</p>
+<?php echo $message; ?>
+<p>ordinary echo</p>
+
+================================================================================
+`;
+
 exports[`single.php 1`] = `
 ====================================options=====================================
 parsers: ["php"]

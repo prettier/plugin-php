@@ -946,6 +946,31 @@ function wrapPartsIntoGroups(parts, indexes) {
   }, []);
 }
 
+// Follow only expressions that can leave a heredoc or nowdoc marker at
+// the end of a statement. A call or an array, for example, closes first.
+function endsWithDoc(node) {
+  if (!node) {
+    return false;
+  }
+
+  switch (node.kind) {
+    case "echo":
+      return endsWithDoc(getLast(node.expressions));
+    case "expressionstatement":
+    case "print":
+      return endsWithDoc(node.expression);
+    case "return":
+      return endsWithDoc(node.expr);
+    case "assign":
+    case "bin":
+      return endsWithDoc(node.right);
+    case "retif":
+      return endsWithDoc(node.falseExpr);
+    default:
+      return isDocNode(node);
+  }
+}
+
 function printLines(path, options, print, childrenAttribute = "children") {
   const { node, parent: parentNode } = path;
 
@@ -1025,6 +1050,13 @@ function printLines(path, options, print, childrenAttribute = "children") {
 
         if (shouldBreak) {
           beforeCloseTagInlineNode = "";
+        } else if (
+          isInlineNode &&
+          options.phpVersion < 7.3 &&
+          endsWithDoc(path.previous)
+        ) {
+          // Before PHP 7.3 only a semicolon could follow the closing marker.
+          beforeCloseTagInlineNode = hardline;
         }
 
         groupIndexes.push({ start, end, alignment, before, after });
