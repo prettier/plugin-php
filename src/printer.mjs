@@ -1217,27 +1217,38 @@ function printAttrs(path, options, print, { inline = false } = {}) {
   return [...allAttrs, inline ? "" : hardline];
 }
 
+// PER-CS 12.3: an attribute whose argument list is split over several lines
+// must be the only one in its `#[...]` block, and its arguments follow the
+// multiline function call rules (`#[Name(` ... `)]`). So a block is printed on
+// one line while it fits; otherwise each attribute gets a block of its own and
+// only the argument lists break.
 function printAttrGroup(path, options, print, { inline = false } = {}) {
-  const attrGroup = ["#["];
-  attrGroup.push(softline);
-  path.each(() => {
-    const attrNode = path.node;
-    if (attrGroup.length > 2) {
-      attrGroup.push(",", line);
-    }
+  const printedAttrs = path.map(({ node: attrNode }) => {
     const attrStmt = [attrNode.name];
     if (attrNode.args.length > 0) {
       attrStmt.push(printArgumentsList(path, options, print, "args"));
     }
-    attrGroup.push(group(attrStmt));
+    return group(attrStmt);
   }, "attrs");
-  return group([
-    indent(attrGroup),
-    ifBreak(shouldPrintComma(options, 8.0) ? "," : ""),
-    softline,
-    "]",
-    inline ? ifBreak(softline, " ") : "",
-  ]);
+  const separator = inline ? ifBreak(softline, " ") : "";
+
+  if (printedAttrs.length === 1) {
+    return group(["#[", printedAttrs[0], "]", separator]);
+  }
+
+  const printedOneBlock = ["#[", join(", ", printedAttrs), "]", separator];
+  const printedOneBlockEach = group(
+    [
+      join(
+        inline ? line : hardline,
+        printedAttrs.map((attr) => ["#[", attr, "]"])
+      ),
+      inline ? line : "",
+    ],
+    { shouldBreak: true }
+  );
+
+  return conditionalGroup([printedOneBlock, printedOneBlockEach]);
 }
 
 function printClass(path, options, print) {
@@ -1464,6 +1475,38 @@ function printFunction(path, options, print) {
       [printedDeclaration, " ", printedBody],
     ]),
   ];
+}
+
+// PHP 8.4 property hooks (`{ get => ...; set(...) { ... } }`) on a property or a
+// promoted constructor parameter. PER-CS puts the opening brace on the
+// declaration line and one hook per line, preserving single blank lines.
+function printPropertyHooks(path, options, print) {
+  const { node } = path;
+
+  if (!node.hooks || node.hooks.length === 0) {
+    return "";
+  }
+
+  // Interface / abstract declarations (`{ get; set; }`) stay on the property's line.
+  if (node.hooks.every((hook) => !hook.body)) {
+    return [" { ", join(" ", path.map(print, "hooks")), " }"];
+  }
+
+  const printedHooks = path.map(({ node: hook, isLast }) => {
+    const parts = [print()];
+
+    if (!isLast) {
+      parts.push(hardline);
+
+      if (isNextLineEmpty(options.originalText, locEnd(hook))) {
+        parts.push(hardline);
+      }
+    }
+
+    return parts;
+  }, "hooks");
+
+  return [" {", indent([hardline, ...printedHooks]), hardline, "}"];
 }
 
 function printBodyControlStructure(
@@ -1774,14 +1817,13 @@ function printNode(path, options, print) {
         node.parenthesizedExpression ? ")" : "",
       ];
     case "parameter": {
-      let promoted = "";
-      if (node.flags === 1) {
-        promoted = "public ";
-      } else if (node.flags === 2) {
-        promoted = "protected ";
-      } else if (node.flags === 4) {
-        promoted = "private ";
-      }
+      const visibilities = { 1: "public", 2: "protected", 4: "private" };
+      // promoted constructor property: `public`, and/or the asymmetric set
+      // visibility `private(set)` (PHP 8.4)
+      const promoted = [
+        node.flags ? [visibilities[node.flags], " "] : "",
+        node.flagsSet ? [visibilities[node.flagsSet], "(set) "] : "",
+      ];
       const name = [
         ...printAttrs(path, options, print, { inline: true }),
         promoted,
@@ -1793,6 +1835,7 @@ function printNode(path, options, print) {
         "$",
         print("name"),
       ];
+      const hooks = printPropertyHooks(path, options, print);
 
       if (node.value) {
         return group([
@@ -1810,10 +1853,11 @@ function printNode(path, options, print) {
             false,
             options
           ),
+          hooks,
         ]);
       }
 
-      return name;
+      return [name, hooks];
     }
     case "variadic":
       return ["...", print("what")];
@@ -1835,7 +1879,41 @@ function printNode(path, options, print) {
               ),
             ]
           : "",
+        printPropertyHooks(path, options, print),
       ]);
+    case "propertyhook": {
+      const declaration = [
+        ...printAttrs(path, options, print, { inline: true }),
+        node.isFinal ? "final " : "",
+        node.byref ? "&" : "",
+        node.name,
+        node.parameter ? ["(", print("parameter"), ")"] : "",
+      ];
+
+      // `get;` / `set;` in an interface or abstract class
+      if (!node.body) {
+        return [...declaration, ";"];
+      }
+
+      // `get => expr;`
+      if (node.body.kind !== "block") {
+        return group([
+          ...declaration,
+          " =>",
+          printAssignmentRight(node, node.body, print("body"), false, options),
+          ";",
+        ]);
+      }
+
+      // `get { ... }` - like a closure, the brace stays on the hook's line
+      return [
+        ...declaration,
+        " {",
+        indent([hasEmptyBody(path) ? "" : hardline, print("body")]),
+        hasEmptyBody(path) ? "" : hardline,
+        "}",
+      ];
+    }
     case "propertystatement": {
       const attrs = [];
       path.each(() => {
@@ -1858,10 +1936,18 @@ function printNode(path, options, print) {
 
       return group([
         ...attrs,
+        node.isAbstract ? "abstract " : "",
+        node.isFinal ? "final " : "",
         hasVisibility
           ? [node.visibility === null ? "var" : node.visibility, ""]
           : "",
-        node.isStatic ? [hasVisibility ? " " : "", "static"] : "",
+        // asymmetric visibility: `public private(set)`
+        node.visibilitySet
+          ? [hasVisibility ? " " : "", node.visibilitySet, "(set)"]
+          : "",
+        node.isStatic
+          ? [hasVisibility || node.visibilitySet ? " " : "", "static"]
+          : "",
         firstProperty ? [" ", firstProperty] : "",
         indent(
           printed.slice(1).map((p) => [",", hasValue ? hardline : line, p])
@@ -2155,11 +2241,64 @@ function printNode(path, options, print) {
 
       return parts;
     }
-    case "clone":
-      return [
-        "clone ",
-        node.what.comments ? indent(print("what")) : print("what"),
+    case "clone": {
+      if (!node.properties) {
+        return [
+          "clone ",
+          node.what.comments ? indent(print("what")) : print("what"),
+        ];
+      }
+
+      // PHP 8.5 clone with: `clone($obj, ['prop' => $value])`, laid out like
+      // a call with two arguments (see printArgumentsList). No trailing comma:
+      // php-parser does not accept one after the properties expression.
+      const printedWhat = print("what");
+      const printedProperties = print("properties");
+      const printedArguments = [printedWhat, ",", line, printedProperties];
+      const allArgsBrokenOut = () =>
+        group(["clone(", indent([line, ...printedArguments]), line, ")"], {
+          shouldBreak: true,
+        });
+
+      if (!shouldGroupLastArg([node.what, node.properties])) {
+        return group(
+          ["clone(", indent([softline, ...printedArguments]), softline, ")"],
+          {
+            shouldBreak: willBreak(printedWhat) || willBreak(printedProperties),
+          }
+        );
+      }
+
+      const somePrintedArgumentsWillBreak =
+        willBreak(printedWhat) || willBreak(printedProperties);
+      const simpleConcat = [
+        "clone(",
+        printedWhat,
+        ", ",
+        printedProperties,
+        ")",
       ];
+
+      return [
+        somePrintedArgumentsWillBreak ? breakParent : "",
+        conditionalGroup(
+          [
+            somePrintedArgumentsWillBreak
+              ? ifBreak(allArgsBrokenOut(), simpleConcat)
+              : simpleConcat,
+            [
+              "clone(",
+              printedWhat,
+              ", ",
+              group(printedProperties, { shouldBreak: true }),
+              ")",
+            ],
+            allArgsBrokenOut(),
+          ],
+          { shouldBreak: willBreak(printedWhat) }
+        ),
+      ];
+    }
     case "propertylookup":
     case "nullsafepropertylookup":
     case "staticlookup":
@@ -2319,6 +2458,10 @@ function printNode(path, options, print) {
           parent.curly) ||
         (parentParent &&
           parent.kind === "offsetlookup" &&
+          // Only the base variable of the lookup follows the `${` printed
+          // by the encapsedpart; a variable in the offset position is a
+          // nested variable and keeps its own `$`.
+          parent.what === node &&
           parentParent.kind === "encapsedpart" &&
           parentParent.syntax === "simple" &&
           parentParent.curly)
