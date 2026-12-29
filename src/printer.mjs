@@ -1824,8 +1824,48 @@ function printNode(path, options, print) {
         node.flags ? [visibilities[node.flags], " "] : "",
         node.flagsSet ? [visibilities[node.flagsSet], "(set) "] : "",
       ];
+      // Keep an attribute group that was written on its own line on its own
+      // line instead of pulling it onto the declaration line. A group written
+      // inline with what follows it stays inline, so mixed groups keep their
+      // own placement. A blank line after a group is kept as well.
+      const attrs = [];
+      // A property hook parameter is printed as `(parameter)` with no
+      // argument list around it, so keep the existing inline printing there.
+      const isHookParameter = getAncestorNode(path, "propertyhook");
+      path.each((attrGroupPath) => {
+        const attrGroup = attrGroupPath.node;
+        const nextIndex = getNextNonSpaceNonCommentCharacterIndex(
+          options.originalText,
+          locEnd(attrGroup)
+        );
+        const ownLineAfter =
+          !isHookParameter &&
+          hasNewlineInRange(options.originalText, locEnd(attrGroup), nextIndex);
+        const hasBlankLineAfter =
+          ownLineAfter &&
+          /\n[ \t]*\n/.test(
+            options.originalText.slice(locEnd(attrGroup), nextIndex)
+          );
+
+        attrs.push(
+          printAllComments(
+            attrGroupPath,
+            () =>
+              printAttrGroup(attrGroupPath, options, print, {
+                inline: !ownLineAfter,
+              }),
+            options
+          )
+        );
+        if (ownLineAfter) {
+          attrs.push(hardline);
+          if (hasBlankLineAfter) {
+            attrs.push(hardline);
+          }
+        }
+      }, "attrGroups");
       const name = [
-        ...printAttrs(path, options, print, { inline: true }),
+        ...attrs,
         promoted,
         node.readonly ? "readonly " : "",
         node.nullable ? "?" : "",
