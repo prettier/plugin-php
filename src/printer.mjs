@@ -972,9 +972,30 @@ function printLines(path, options, print, childrenAttribute = "children") {
         ? !isFirstChildrenInlineNode(path)
         : nextNode && nextNode.kind !== "inline");
 
+    // A short echo tag is closed by the following inline node (or at the
+    // end of the file), so two short echoes in a row, or a short echo
+    // followed by another statement, would otherwise merge into a single
+    // tag with no semicolons between the expressions. Close the short
+    // tag and reopen the right kind of tag for the next node instead.
+    const closesShortEchoTag =
+      childNode.kind === "echo" &&
+      childNode.shortForm &&
+      nextNode &&
+      nextNode.kind !== "inline";
+
     let printed = [
       printedPath,
-      canPrintBlankLine ? hardline : "",
+      closesShortEchoTag
+        ? [
+            " ?>",
+            hardline,
+            nextNode.kind === "echo" && nextNode.shortForm ? "<?=" : "<?php",
+            " ",
+          ]
+        : canPrintBlankLine
+          ? hardline
+          : "",
+      !closesShortEchoTag &&
       canPrintBlankLine &&
       isNextLineEmpty(options.originalText, locEnd(childNode))
         ? hardline
@@ -1009,7 +1030,14 @@ function printLines(path, options, print, childrenAttribute = "children") {
         const alignment = prevInlineNode
           ? getAlignment(prevInlineNode.raw)
           : "";
-        const shouldBreak = end - start > 1;
+        // A run of short echoes separated only by close/open tags (see
+        // closesShortEchoTag above) already breaks between the tags, so
+        // breaking the whole group would put the first expression on its
+        // own line and differ from formatting the result again.
+        const groupNodes = path.siblings.slice(start, end);
+        const shouldBreak =
+          end - start > 1 &&
+          !(groupNodes[0].kind === "echo" && groupNodes[0].shortForm);
         const before = shouldBreak
           ? (isBlockNestedNode && !prevInlineNode) ||
             (isProgramLikeNode(node) && start === 0)
