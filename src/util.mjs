@@ -436,6 +436,82 @@ function maybeStripLeadingSlashFromUse(name) {
   return name;
 }
 
+function skipSpaceAndComments(text, index) {
+  let idx = index;
+  for (;;) {
+    while (idx < text.length && /\s/.test(text[idx])) {
+      idx++;
+    }
+    if (text.startsWith("/*", idx)) {
+      const end = text.indexOf("*/", idx + 2);
+      if (end === -1) {
+        return text.length;
+      }
+      idx = end + 2;
+    } else if (text.startsWith("//", idx) || text[idx] === "#") {
+      const end = text.indexOf("\n", idx);
+      if (end === -1) {
+        return text.length;
+      }
+      idx = end;
+    } else {
+      return idx;
+    }
+  }
+}
+
+// The name of a use group is a plain string in the AST, not a child node,
+// so comments around it have no node to attach to. Locate the name and
+// the opening `{` in the original text so those comments can be kept
+// in place instead of moving inside the braces onto the first item.
+function getUseGroupPositions(text, node) {
+  if (
+    !text ||
+    !node ||
+    node.kind !== "usegroup" ||
+    typeof node.name !== "string" ||
+    !node.name
+  ) {
+    return null;
+  }
+  const start = locStart(node);
+  if (
+    typeof start !== "number" ||
+    text.slice(start, start + 3).toLowerCase() !== "use"
+  ) {
+    return null;
+  }
+  let idx = skipSpaceAndComments(text, start + 3);
+  let typeStart = null;
+  let typeEnd = null;
+  if (node.type) {
+    typeStart = idx;
+    if (
+      text.slice(idx, idx + node.type.length).toLowerCase() !==
+      node.type.toLowerCase()
+    ) {
+      return null;
+    }
+    typeEnd = idx + node.type.length;
+    idx = skipSpaceAndComments(text, typeEnd);
+  }
+  const nameStart = idx;
+  const nameEnd = nameStart + node.name.length;
+  if (text.slice(nameStart, nameEnd) !== node.name) {
+    return null;
+  }
+  let braceIndex = skipSpaceAndComments(text, nameEnd);
+  let slashIndex = nameEnd;
+  if (text[braceIndex] === "\\") {
+    slashIndex = braceIndex;
+    braceIndex = skipSpaceAndComments(text, braceIndex + 1);
+  }
+  if (text[braceIndex] !== "{") {
+    return null;
+  }
+  return { typeStart, typeEnd, nameStart, nameEnd, slashIndex, braceIndex };
+}
+
 function hasDanglingComments(node) {
   return (
     node.comments &&
@@ -740,6 +816,7 @@ export {
   lineShouldEndWithSemicolon,
   fileShouldEndWithHardline,
   maybeStripLeadingSlashFromUse,
+  getUseGroupPositions,
   hasDanglingComments,
   docShouldHaveTrailingNewline,
   isLookupNode,
