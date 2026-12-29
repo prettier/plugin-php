@@ -1,5 +1,5 @@
 import { util as prettierUtil, doc } from "prettier";
-import { isLookupNode } from "./util.mjs";
+import { getUseGroupPositions, isLookupNode } from "./util.mjs";
 import { locStart, locEnd } from "./loc.mjs";
 
 const {
@@ -79,7 +79,13 @@ function handleOwnLineComment(comment, text, options) {
       followingNode,
       comment
     ) ||
-    handleDeclareComments(enclosingNode, precedingNode, followingNode, comment)
+    handleDeclareComments(
+      enclosingNode,
+      precedingNode,
+      followingNode,
+      comment
+    ) ||
+    handleUseGroupComments(enclosingNode, comment, text)
   );
 }
 
@@ -165,6 +171,7 @@ function handleEndOfLineComment(comment, text, options) {
       followingNode,
       comment
     ) ||
+    handleUseGroupComments(enclosingNode, comment, text) ||
     handleGoto(enclosingNode, comment)
   );
 }
@@ -214,7 +221,8 @@ function handleRemainingComment(comment, text, options) {
       precedingNode,
       followingNode,
       comment
-    )
+    ) ||
+    handleUseGroupComments(enclosingNode, comment, text)
   );
 }
 
@@ -775,6 +783,30 @@ function handleNamespaceComments(
     enclosingNode.kind === "namespace" &&
     !enclosingNode.withBrackets
   ) {
+    addDanglingComment(enclosingNode, comment);
+    return true;
+  }
+
+  return false;
+}
+
+function handleUseGroupComments(enclosingNode, comment, text) {
+  if (
+    !enclosingNode ||
+    enclosingNode.kind !== "usegroup" ||
+    !enclosingNode.name
+  ) {
+    return false;
+  }
+
+  // Comments between the `use` keyword (and optional `function`/`const`)
+  // and the opening `{` of a use group (around the name, which is a
+  // string and not a child node) stay as dangling comments on the use
+  // group node, and the printer puts them back in those slots. Without
+  // this they were attached as leading comments of the first item,
+  // which moved them inside the braces.
+  const positions = getUseGroupPositions(text, enclosingNode);
+  if (positions && locStart(comment) < positions.braceIndex) {
     addDanglingComment(enclosingNode, comment);
     return true;
   }

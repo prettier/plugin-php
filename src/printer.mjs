@@ -13,6 +13,7 @@ import { locStart, locEnd } from "./loc.mjs";
 
 import {
   getLast,
+  getUseGroupPositions,
   getPenultimate,
   lineShouldEndWithSemicolon,
   printNumber,
@@ -90,6 +91,197 @@ function shouldPrintHardlineForOpenBrace(options) {
     default:
       return true;
   }
+}
+
+// Join slot comments the way they were written: same-line block
+// comments stay on the line separated by a space, comments on
+// following lines keep their hardline.
+function printUseGroupComments(comments, options) {
+  const parts = [];
+  comments.forEach((comment, index) => {
+    comment.printed = true;
+    parts.push(comment.value);
+
+    if (index === comments.length - 1) {
+      return;
+    }
+
+    const next = comments[index + 1];
+    const between = options.originalText.slice(locEnd(comment), locStart(next));
+
+    if (comment.kind === "commentline" || between.includes("\n")) {
+      parts.push(hardline);
+      if (isNextLineEmpty(options.originalText, locEnd(comment))) {
+        parts.push(hardline);
+      }
+    } else {
+      parts.push(" ");
+    }
+  });
+
+  return parts;
+}
+
+function printUseGroup(path, options, print) {
+  const { node } = path;
+  const positions = node.name
+    ? getUseGroupPositions(options.originalText, node)
+    : null;
+  const dangling = (node.comments || []).filter(
+    (comment) => !comment.leading && !comment.trailing
+  );
+  const isBeforeType = (comment) =>
+    positions &&
+    positions.typeStart !== null &&
+    locStart(comment) < positions.typeStart;
+  const isBeforeName = (comment) =>
+    positions &&
+    locStart(comment) < positions.nameStart &&
+    !isBeforeType(comment);
+  const isBeforeSlash = (comment) =>
+    positions &&
+    locStart(comment) >= positions.nameEnd &&
+    locStart(comment) < positions.slashIndex;
+  const isAfterSlash = (comment) =>
+    positions &&
+    locStart(comment) > positions.slashIndex &&
+    locStart(comment) < positions.braceIndex;
+  const beforeType = dangling.filter(isBeforeType);
+  const beforeName = dangling.filter(isBeforeName);
+  const beforeSlash = dangling.filter(isBeforeSlash);
+  const afterSlash = dangling.filter(isAfterSlash);
+  const text = options.originalText;
+  const needsHardlineAfter = (comments) => {
+    const last = getLast(comments);
+    return (
+      last && (last.kind === "commentline" || hasNewline(text, locEnd(last)))
+    );
+  };
+  const trailingHardlines = (comments) => {
+    const last = getLast(comments);
+    return last && isNextLineEmpty(text, locEnd(last))
+      ? [hardline, hardline]
+      : [hardline];
+  };
+  const startsOnNewLine = (comments, anchorIndex) => {
+    const [first] = comments;
+    return (
+      first &&
+      first.kind !== "commentline" &&
+      positions &&
+      typeof anchorIndex === "number" &&
+      hasNewlineInRange(text, anchorIndex, locStart(first))
+    );
+  };
+  const slotSeparator = (comments) =>
+    getLast(comments) && getLast(comments).kind === "commentline"
+      ? hardline
+      : " ";
+  const nameDoc = node.name
+    ? [
+        maybeStripLeadingSlashFromUse(node.name),
+        beforeSlash.length
+          ? [
+              " ",
+              printUseGroupComments(beforeSlash, options),
+              slotSeparator(beforeSlash),
+            ]
+          : "",
+        "\\",
+        afterSlash.length
+          ? [
+              printUseGroupComments(afterSlash, options),
+              getLast(afterSlash).kind === "commentline" ? hardline : "",
+            ]
+          : "",
+        "{",
+        softline,
+      ]
+    : "";
+  const itemsDoc = join([",", line], path.map(print, "items"));
+  const beforeNameStartsOnNewLine =
+    beforeName.length > 0 &&
+    startsOnNewLine(
+      beforeName,
+      positions ? (positions.typeEnd ?? locStart(node) + 3) : null
+    );
+  const head = [];
+  let headEndsWithSpace = false;
+  if (beforeType.length && startsOnNewLine(beforeType, locStart(node) + 3)) {
+    head.push("use");
+    const inner = [
+      hardline,
+      isPreviousLineEmpty(text, locStart(beforeType[0])) ? hardline : "",
+      printUseGroupComments(beforeType, options),
+      needsHardlineAfter(beforeType) ? trailingHardlines(beforeType) : " ",
+    ];
+    if (node.type) {
+      inner.push(node.type);
+    }
+    head.push(indent(inner));
+  } else if (beforeType.length) {
+    head.push("use ", printUseGroupComments(beforeType, options));
+    if (needsHardlineAfter(beforeType)) {
+      head.push(indent([...trailingHardlines(beforeType), node.type]));
+    } else {
+      head.push(" ", node.type);
+    }
+  } else if (node.type) {
+    head.push("use ", node.type);
+  } else {
+    head.push("use ");
+    headEndsWithSpace = true;
+  }
+  let body;
+  if (!node.name) {
+    if (beforeName.length) {
+      if (!headEndsWithSpace) {
+        head.push(" ");
+      }
+      head.push(
+        printUseGroupComments(beforeName, options),
+        slotSeparator(beforeName)
+      );
+    } else if (!headEndsWithSpace) {
+      head.push(" ");
+    }
+    body = indent([itemsDoc]);
+  } else if (beforeNameStartsOnNewLine) {
+    if (headEndsWithSpace) {
+      head[head.length - 1] = "use";
+    }
+    body = indent([
+      hardline,
+      isPreviousLineEmpty(text, locStart(beforeName[0])) ? hardline : "",
+      printUseGroupComments(beforeName, options),
+      needsHardlineAfter(beforeName) ? trailingHardlines(beforeName) : " ",
+      nameDoc,
+      itemsDoc,
+    ]);
+  } else if (beforeName.length) {
+    if (!headEndsWithSpace) {
+      head.push(" ");
+    }
+    head.push(printUseGroupComments(beforeName, options));
+    if (needsHardlineAfter(beforeName)) {
+      body = indent([...trailingHardlines(beforeName), nameDoc, itemsDoc]);
+    } else {
+      head.push(" ");
+      body = indent([nameDoc, itemsDoc]);
+    }
+  } else {
+    if (!headEndsWithSpace) {
+      head.push(" ");
+    }
+    body = indent([nameDoc, itemsDoc]);
+  }
+  return group([
+    head,
+    body,
+    node.name
+      ? [ifBreak(shouldPrintComma(options, 7.2) ? "," : ""), softline, "}"]
+      : "",
+  ]);
 }
 
 function genericPrint(path, options, print) {
@@ -1733,19 +1925,7 @@ function printNode(path, options, print) {
         node.withBrackets ? [hardline, "}"] : "",
       ];
     case "usegroup":
-      return group([
-        "use ",
-        node.type ? [node.type, " "] : "",
-        indent([
-          node.name
-            ? [maybeStripLeadingSlashFromUse(node.name), "\\{", softline]
-            : "",
-          join([",", line], path.map(print, "items")),
-        ]),
-        node.name
-          ? [ifBreak(shouldPrintComma(options, 7.2) ? "," : ""), softline, "}"]
-          : "",
-      ]);
+      return printUseGroup(path, options, print);
     case "useitem":
       return [
         node.type ? [node.type, " "] : "",
