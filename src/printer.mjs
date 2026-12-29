@@ -1021,7 +1021,7 @@ function printLines(path, options, print, childrenAttribute = "children") {
           } else {
             const firstNodeStart = locStart(path.siblings[start]);
             alignment =
-              firstNodeStart != null
+              firstNodeStart !== null && firstNodeStart !== undefined
                 ? getAlignment(options.originalText.slice(0, firstNodeStart))
                 : getAlignment(prevInlineNode.raw);
           }
