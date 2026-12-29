@@ -212,4 +212,61 @@ describe("getComposerPhpVer", () => {
 
     expect(getComposerPhpVersion()).toBe(null);
   });
+  test("auto resolves the composer.json above the formatted file, not the cwd", () => {
+    const projectDir = path.join(tempDir, "project");
+    const nestedDir = path.join(projectDir, "src");
+    const elsewhereDir = path.join(tempDir, "elsewhere");
+    fs.mkdirSync(nestedDir, { recursive: true });
+    fs.mkdirSync(elsewhereDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(projectDir, "composer.json"),
+      JSON.stringify({ require: { php: "^8.3" } })
+    );
+
+    process.chdir(elsewhereDir);
+
+    expect(getComposerPhpVersion(nestedDir)).toBe(8.3);
+
+    const options = {
+      phpVersion: "auto",
+      filepath: path.join(nestedDir, "file.php"),
+    };
+    resolvePhpVersion(options);
+    expect(options.phpVersion).toBe(8.3);
+  });
+
+  test("composer mode resolves from the formatted file path", () => {
+    const projectDir = path.join(tempDir, "composer-project");
+    const nestedDir = path.join(projectDir, "src");
+    const elsewhereDir = path.join(tempDir, "composer-elsewhere");
+    fs.mkdirSync(nestedDir, { recursive: true });
+    fs.mkdirSync(elsewhereDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(projectDir, "composer.json"),
+      JSON.stringify({ require: { php: "~8.2" } })
+    );
+
+    process.chdir(elsewhereDir);
+
+    const options = {
+      phpVersion: "composer",
+      filepath: path.join(nestedDir, "file.php"),
+    };
+    resolvePhpVersion(options);
+    expect(options.phpVersion).toBe(8.2);
+  });
+
+  test("stdin filepath falls back to the cwd composer.json", () => {
+    fs.writeFileSync(
+      tempComposerPath,
+      JSON.stringify({ require: { php: "^8.1" } })
+    );
+
+    process.chdir(tempDir);
+
+    const options = { phpVersion: "auto", filepath: "<stdin>" };
+    resolvePhpVersion(options);
+    expect(options.phpVersion).toBe(8.1);
+  });
+
 });

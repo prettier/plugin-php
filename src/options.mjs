@@ -18,24 +18,20 @@ let getComposerError = "";
  * Detect the minimum PHP version from the composer.json file
  * @return {number|null} The PHP version to use in the composer.json file, null when not found
  */
-function getComposerPhpVersion() {
-  // Try to find composer.json
-  const currentDir = process.cwd();
+function getComposerPhpVersion(startDir = process.cwd()) {
+  // Try to find composer.json, starting at startDir and walking up.
+  // Callers pass the formatted file's directory so a project whose
+  // composer.json is not an ancestor of the process cwd still resolves
+  // instead of falling back to the latest PHP version.
   let composerPath = null;
-
-  const directComposerPath = path.join(currentDir, "composer.json");
-  if (fs.existsSync(directComposerPath)) {
-    composerPath = directComposerPath;
-  }
-
-  if (!composerPath) {
-    let searchDir = path.dirname(currentDir);
-    while (searchDir !== path.parse(searchDir).root) {
-      const potentialComposerPath = path.join(searchDir, "composer.json");
-      if (fs.existsSync(potentialComposerPath)) {
-        composerPath = potentialComposerPath;
-        break;
-      }
+  let searchDir = path.resolve(startDir);
+  while (!composerPath) {
+    const potentialComposerPath = path.join(searchDir, "composer.json");
+    if (fs.existsSync(potentialComposerPath)) {
+      composerPath = potentialComposerPath;
+    } else if (searchDir === path.parse(searchDir).root) {
+      break;
+    } else {
       searchDir = path.dirname(searchDir);
     }
   }
@@ -86,11 +82,16 @@ export function resolvePhpVersion(options) {
   if (!options) {
     return;
   }
+  const { filepath } = options;
+  const startDir =
+    typeof filepath === "string" && filepath && filepath !== "<stdin>"
+      ? path.dirname(path.resolve(filepath))
+      : process.cwd();
   if (options.phpVersion === "auto") {
     options.phpVersion =
-      getComposerPhpVersion() ?? LATEST_SUPPORTED_PHP_VERSION;
+      getComposerPhpVersion(startDir) ?? LATEST_SUPPORTED_PHP_VERSION;
   } else if (options.phpVersion === "composer") {
-    const v = getComposerPhpVersion();
+    const v = getComposerPhpVersion(startDir);
     if (v === null) {
       throw new Error(
         `Could not determine PHP version from composer; ${getComposerError}`
