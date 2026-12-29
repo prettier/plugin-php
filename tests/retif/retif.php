@@ -208,3 +208,17 @@ var_dump((1 ? 2 : 3) ?: 4);
 $var = (1 ? 2 : 3) ?: 4;
 $var = (1 ?: 2) ?: 4;
 $var = ($someOtherReallyReallyLongVariable ? $someOtherReallyReallyLongVariable : $someOtherReallyReallyLongVariable) ?: $someOtherReallyReallyLongVariable;
+
+return 1 == $number % 10 && 11 != $number % 100
+    ? 0
+    : ($number % 10 >= 2 &&
+        $number % 10 <= 4 &&
+        ($number % 100 < 10 || $number % 100 >= 20)
+            ? 1
+            : 2);
+$var = $test ? 'string' : ($someOtherReallyReallyLongVariable % 10 >= 2 && $someOtherReallyReallyLongVariable % 10 <= 4 && $someOtherReallyReallyLongVariable ? 1 : 2);
+return $outerTest ? ($someOtherReallyReallyLongVariable % 10 >= 2 && $someOtherReallyReallyLongVariable % 10 <= 4 && $someOtherReallyReallyLongVariable ? 1 : 2) : 3;
+return $test ?: ($someOtherReallyReallyLongVariable % 10 >= 2 && $someOtherReallyReallyLongVariable % 10 <= 4 && $someOtherReallyReallyLongVariable ? 1 : 2);
+return 1 == $number % 10 && 11 != $number % 100 ? 0 : ($prefixString . $someOtherReallyReallyLongVariable . $someOtherReallyReallyLongVariable . $someOtherReallyReallyLongVariable ? 1 : 2);
+return ($someOtherReallyReallyLongVariable % 10 >= 2 && $someOtherReallyReallyLongVariable % 10 <= 4 && $someOtherReallyReallyLongVariable ? 1 : 2) ? 3 : 4;
+return $a ? 0 : ($b && $c ? 1 : 2);
