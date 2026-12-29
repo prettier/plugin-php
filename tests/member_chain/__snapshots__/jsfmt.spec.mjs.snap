@@ -454,6 +454,25 @@ $var = Foo::keys($items)->filter(function ($x) { return $x > 2; })->map(function
     VarDumper::dump($item);
 });
 
+$builder->firstMethod()->secondMethod([
+    new ClassName('c-' . $some_long_variable, [
+        EXTEND::THIS, LINE::SO, IT::HASNEWLINES
+    ]),
+    new ClassName('c-' . $some_long_variable, [
+        EXTEND::THIS, LINE::SO, IT::HASNEWLINES
+    ]),
+]);
+
+$builder->firstMethod()->secondMethod([
+    new ClassName('c-' . $some_long_variable, [
+        EXTEND::THIS, LINE::SO, IT::HASNEWLINES
+    ]),
+    // comment
+    new ClassName('c-' . $some_long_variable, [
+        EXTEND::THIS, LINE::SO, IT::HASNEWLINES
+    ]),
+]);
+
 =====================================output=====================================
 <?php
 
@@ -592,6 +611,37 @@ new static(func_get_args())
     ->each(function ($item) {
         VarDumper::dump($item);
     });
+
+$builder
+    ->firstMethod()
+    ->secondMethod([
+        new ClassName("c-" . $some_long_variable, [
+            EXTEND::THIS,
+            LINE::SO,
+            IT::HASNEWLINES,
+        ]),
+        new ClassName("c-" . $some_long_variable, [
+            EXTEND::THIS,
+            LINE::SO,
+            IT::HASNEWLINES,
+        ]),
+    ]);
+
+$builder
+    ->firstMethod()
+    ->secondMethod([
+        new ClassName("c-" . $some_long_variable, [
+            EXTEND::THIS,
+            LINE::SO,
+            IT::HASNEWLINES,
+        ]),
+        // comment
+        new ClassName("c-" . $some_long_variable, [
+            EXTEND::THIS,
+            LINE::SO,
+            IT::HASNEWLINES,
+        ]),
+    ]);
 
 ================================================================================
 `;

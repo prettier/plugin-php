@@ -170,6 +170,46 @@ function printOffsetLookup(path, options, print) {
 // propertylookup, staticlookup, offsetlookup and call.
 // We need to traverse the AST and make groups out of it
 // to print it in the desired way.
+// Comments inside call arguments count as chain comments too: without
+// this, adding a comment inside the arguments of a chained call flips
+// the chain between the broken and inline layouts (see #2171).
+// Closure and function bodies are not descended into, since a comment
+// in a callback body should not break the chain around it.
+function callArgumentsHaveComment(node) {
+  const seen = new Set();
+  const stack = [...(node.arguments || [])];
+
+  while (stack.length > 0) {
+    const current = stack.pop();
+
+    if (!current || typeof current !== "object" || seen.has(current)) {
+      continue;
+    }
+    seen.add(current);
+
+    if (Array.isArray(current)) {
+      stack.push(...current);
+      continue;
+    }
+
+    if (current.comments && current.comments.length > 0) {
+      return true;
+    }
+
+    if (["closure", "function", "method", "arrowfunc"].includes(current.kind)) {
+      continue;
+    }
+
+    for (const [key, value] of Object.entries(current)) {
+      if (key !== "loc" && value && typeof value === "object") {
+        stack.push(value);
+      }
+    }
+  }
+
+  return false;
+}
+
 function printMemberChain(path, options, print) {
   // The first phase is to linearize the AST by traversing it down.
   //
@@ -488,6 +528,15 @@ function printMemberChain(path, options, print) {
     flatGroups.slice(0, -1).some((node) => hasTrailingComment(node.node)) ||
     (groups[cutoff] && hasLeadingComment(groups[cutoff][0].node));
 
+  // A comment inside the arguments is not treated like a chain comment
+  // above: a single-call chain keeps its inline prefix and only breaks
+  // the arguments. But once the chain is past the cutoff and would
+  // normally break, an argument comment must not flip it back to the
+  // inline layout, which is what happens without this check (#2171).
+  const hasArgumentComment = printedNodes.some(
+    ({ node }) => node.kind === "call" && callArgumentsHaveComment(node)
+  );
+
   const hasEncapsedAncestor = getAncestorNode(path, "encapsed");
 
   // If we only have a single `->`, we shouldn't do anything fancy and just
@@ -524,6 +573,7 @@ function printMemberChain(path, options, print) {
   // If the last group is a function it's okay to inline if it fits.
   if (
     hasComment ||
+    hasArgumentComment ||
     (callExpressions.length > 2 &&
       callExpressions.some(
         (exp) => !exp.node.arguments.every((arg) => isSimpleCallArgument(arg))
