@@ -684,6 +684,20 @@ function handleInlineComments(
 
     return true;
   } else if (
+    precedingNode &&
+    precedingNode.kind === "inline" &&
+    followingNode
+  ) {
+    // A comment right after the opening tag, such as
+    // `<?php // comment` following an inline node, would otherwise be
+    // attached as a trailing comment on the inline node. The printer
+    // prints those comments again after the opening tag, so the comment
+    // ends up duplicated (and duplicated again on every reformat).
+    // Attach it as a leading comment on the following node instead, so
+    // it is printed once, right after the opening tag.
+    addLeadingComment(followingNode, comment);
+    return true;
+  } else if (
     !enclosingNode &&
     !followingNode &&
     precedingNode &&
