@@ -1060,7 +1060,22 @@ function printLines(path, options, print, childrenAttribute = "children") {
           ? [
               openTag,
               hardline,
-              skipLastComment ? printComments(childNode.comments, options) : "",
+              // Dangling comments on an inline node are never printed by
+              // prettier core (it only prints leading/trailing comments),
+              // and the skipLastComment guard below drops them whenever the
+              // next sibling has no children (or there is no next sibling,
+              // as getNode() returns null then). That made a comment-only
+              // PHP block at the end of a file throw "Comment was not
+              // printed". Print dangling comments after the open tag, where
+              // they belong: inside the following PHP block.
+              skipLastComment
+                ? printComments(childNode.comments, options)
+                : printComments(
+                    childNode.comments.filter(
+                      (comment) => !comment.leading && !comment.trailing
+                    ),
+                    options
+                  ),
               hardline,
             ]
           : isProgramLikeNode(node) && isLastNode
