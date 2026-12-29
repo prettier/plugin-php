@@ -2055,11 +2055,11 @@ EOD
 
 [
     $a ??
-    ($b ??
-        <<<'EOD'
+    $b ??
+    <<<'EOD'
 string
 EOD
-        ),
+    ,
     "bar",
 ];
 
@@ -4133,11 +4133,11 @@ EOD;
 
 [
     $a ??
-    ($b ??
-        <<<'EOD'
-        string
-        EOD
-        ),
+    $b ??
+    <<<'EOD'
+    string
+    EOD
+    ,
     "bar",
 ];
 

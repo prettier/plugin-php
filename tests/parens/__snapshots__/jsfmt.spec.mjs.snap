@@ -1490,7 +1490,7 @@ $d = (true or foo());
 
 $var = $obj->foo ?? "default";
 $var = $foo ? $bar ?? $foo : $baz;
-$var = $foo ?? ($bar ?? $baz);
+$var = $foo ?? $bar ?? $baz;
 $var = ($foo ?? $baz) || $baz;
 $var = $foo ?? $baz || $baz;
 $var = $foo && $baz ?? $baz;
@@ -2257,7 +2257,7 @@ $d = (true or foo());
 
 $var = $obj->foo ?? "default";
 $var = $foo ? $bar ?? $foo : $baz;
-$var = $foo ?? ($bar ?? $baz);
+$var = $foo ?? $bar ?? $baz;
 $var = ($foo ?? $baz) || $baz;
 $var = $foo ?? $baz || $baz;
 $var = $foo && $baz ?? $baz;

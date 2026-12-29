@@ -788,7 +788,13 @@ function printBinaryExpression(
     // precedence level and should be treated as a separate group, so
     // print them normally. (This doesn't hold for the `**` operator,
     // which is unique in that it is right-associative.)
-    if (shouldFlatten(node.type, node.left.type)) {
+    if (
+      shouldFlatten(node.type, node.left.type) &&
+      // ?? is right-associative, so a left ?? operand is a distinct
+      // grouping that keeps its parens (see needs-parens) instead of
+      // being flattened into this group.
+      !(node.type === "??" && node.left.type === "??")
+    ) {
       // Flatten them out by recursively calling this function.
       parts = parts.concat(
         path.call(
@@ -809,9 +815,29 @@ function printBinaryExpression(
 
     const shouldInline = shouldInlineLogicalExpression(node);
 
+    // ?? is right-associative, so $a ?? $b ?? $c parses as
+    // $a ?? ($b ?? $c). Flatten the right spine into this group
+    // instead of nesting (and parenthesizing) each operand, see #1439.
+    const printedRight =
+      node.type === "??" &&
+      node.right.kind === "bin" &&
+      node.right.type === "??"
+        ? path.call(
+            () =>
+              printBinaryExpression(
+                path,
+                print,
+                options,
+                /* isNested */ true,
+                isInsideParenthesis
+              ),
+            "right"
+          )
+        : print("right");
+
     const right = shouldInline
-      ? [node.type, " ", print("right")]
-      : [node.type, line, print("right")];
+      ? [node.type, " ", printedRight]
+      : [node.type, line, printedRight];
 
     // If there's only a single binary expression, we want to create a group
     // in order to avoid having a small right part like -1 be on its own line.
